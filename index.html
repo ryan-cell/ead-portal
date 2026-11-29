@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>EAD Portal</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="styles.css">
+    <script src="theme-toggle.js" defer></script>
+    <script src="data/fab-examination-data.js" defer></script>
+    <script src="data/weighbridge-data.js" defer></script>
+    <script src="data/ead-statistical-report.js" defer></script>
+    <script src="statistical-report.js" defer></script>
+    <script src="examination-config.js" defer></script>
+    <script src="manual-permit-config.js" defer></script>
+    <script src="assets/vendor/pdf-lib/pdf-lib.min.js" defer></script>
+    <script src="data/pbi-template.js" defer></script>
+    <script src="data/manual-permit-templates.js" defer></script>
+    <script src="manual-permit-pdf.js" defer></script>
+    <script src="google-sheets-config.js" defer></script>
+    <script src="google-sheets-api.js" defer></script>
+    <script src="form-uppercase.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="monthly-statistical-report.js" defer></script>
+    <script src="client-faqs.js" defer></script>
+    <script src="client-faq-admin.js" defer></script>
+    <script src="client-inquiries.js" defer></script>
+  </head>
+  <body>
+    <main id="auth-screen" class="public-site">
+      <header class="public-header">
+        <a class="brand brand-dark" id="home-brand" href="#home" aria-label="EAD Portal home">
+          <span class="brand-mark" aria-hidden="true">E</span>
+          <span>EAD <b>Portal</b></span>
+        </a>
+        <nav class="public-nav" aria-label="Public navigation">
+          <details class="public-resource-menu">
+            <summary>SERVICES</summary>
+            <div class="public-resource-panel">
+          <div class="official-news-heading"><div><p class="eyebrow">OFFICIAL EAD RESOURCES</p><h2>Services</h2></div><a href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">Open full portal for current versions ↗</a></div>
+          <div class="portal-resource-grid">
+            <section class="portal-resource-group">
+              <h3>Online services &amp; schedules</h3>
+              <a href="request-examination.html">Examination Request <span>Client form</span></a>
+              <a href="https://www.cognitoforms.com/AuthorityOfTheFreeportAreaOfBataan/AdmissionPermitLOILOEApproval" target="_blank" rel="noreferrer">IMPEX Approval</a>
+              <a href="https://www.cognitoforms.com/AuthorityOfTheFreeportAreaOfBataan/BillOfLadingAirwayBillSubmission" target="_blank" rel="noreferrer">AWB/BL Submission</a>
+              <a href="https://drive.google.com/file/d/1CO8oluL6L0dsUGNIS-5uv0K-kikdOE68/view?usp=sharing" target="_blank" rel="noreferrer">Request for LOA</a>
+              <a href="https://drive.google.com/file/d/1O1w2vr0EFTz1Yne5Kc_tKbirmv4Oxjgu/view?usp=sharing" target="_blank" rel="noreferrer">LOA Application Form</a>
+              <a href="https://drive.google.com/open?id=1w2HiCHUrerqMAu1yCaMdoWKD8Uz_auM6P5IPof0jIUk" target="_blank" rel="noreferrer">Daily Examiner's Schedule</a>
+              <a href="https://www.cognitoforms.com/AuthorityOfTheFreeportAreaOfBataan/EADOnlineSystemRegistration" target="_blank" rel="noreferrer">EAD Online System Registration <span>External system</span></a>
+            </section>
+            <section class="portal-resource-group">
+              <h3>Policies &amp; procedures</h3>
+              <a href="https://drive.google.com/file/d/1wd1l_6YMgdcovAvzWgX7mlSYmrKmr3_7/view?usp=sharing" target="_blank" rel="noreferrer">Policy Guideline on Incoming and Outgoing Articles to and from the FAB</a>
+              <a href="https://drive.google.com/file/d/1iOk_NpfVb8tuvOijNWDIm2Uy9soVhcTH/view?usp=sharing" target="_blank" rel="noreferrer">Policy on the Trading of Imported Motor Vehicles</a>
+              <a href="https://drive.google.com/file/d/10yeCGxFQizq6k471k1VUKTlsUZv5no9t/view?usp=drive_link" target="_blank" rel="noreferrer">Procedure for Issuance of Permits</a>
+              <a href="https://drive.google.com/file/d/1xd_m2yt_gfOwYG83vz2UYbPmm7w8cPPZ/view?usp=sharing" target="_blank" rel="noreferrer">Procedure on Examination of Articles</a>
+              <a href="https://drive.google.com/file/d/1UEWI2ok9XZhPzxQfL9R781TsytjRSBE9/view?usp=sharing" target="_blank" rel="noreferrer">FAB Anti-Overloading Policy</a>
+            </section>
+            <section class="portal-resource-group portal-issuances">
+              <h3>EAD issuances</h3>
+              <ul>
+                <li>MC2026-126 Implementation of the LOA Application Form</li>
+                <li>Advisory on Entry Restrictions at the FAB Annex Building Grounds</li>
+                <li>MC2024-105 Process on Disposal of Wastes</li>
+                <li>MC2024-005 on Institution of Manual Processing of Select Automated Services of EAD</li>
+                <li>Advisory on Reportorial Requirements Submission</li>
+              </ul>
+              <a class="resource-source-link" href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">Open issuances on the official EAD portal ↗</a>
+            </section>
+              </div>
+            </div>
+          </details>
+          <details class="public-resource-menu public-resource-menu-narrow">
+            <summary>SYSTEMS</summary>
+            <div class="public-resource-panel public-resource-panel-narrow">
+            <section class="portal-resource-group">
+              <h3>EAD system links</h3>
+              <a href="https://login.intercommerce.com.ph/login" target="_blank" rel="noreferrer">INS - eBIBO System</a>
+              <a href="https://www.intercommerce.com.ph/login.asp?home=home" target="_blank" rel="noreferrer">INS - ETAPS/AEDS</a>
+              <a href="https://apps1.ekonek.com/AFABPBIPBO/" target="_blank" rel="noreferrer">EKP - ePBI/ePBO System</a>
+              <a href="https://apps1.ekonek.com/etaps/" target="_blank" rel="noreferrer">EKP - ETAPS</a>
+              <a href="https://apps1.ekonek.com/AFAB-AEDS/login" target="_blank" rel="noreferrer">EKP - AEDS</a>
+            </section>
+            </div>
+          </details>
+          <details class="public-resource-menu public-resource-menu-narrow">
+            <summary>FORMS</summary>
+            <div class="public-resource-panel public-resource-panel-narrow">
+            <section class="portal-resource-group">
+              <h3>Fees &amp; downloadable forms</h3>
+              <a href="https://drive.google.com/file/d/1rvtba3t58ck3lYjkGRD2Bb1Yft0M0Ov9/view?usp=sharing" target="_blank" rel="noreferrer">EAD Table of Fees</a>
+              <a href="https://drive.google.com/file/d/1JQYYdIHnuoqgV7NjfS-Veze082KTJ5Cq/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-014 Scrap and Waste Disposal Form</a>
+              <a href="https://drive.google.com/file/d/1xa3Ioi1RLC4lrPIl9kdSdvay-iOvcOVw/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-018 List of Authorized Signatories and Representatives</a>
+              <a href="https://drive.google.com/file/d/1s3UAfroHnaqXeO8EL3ErGjtYYlYkZxEC/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-025 LOA Liquidation Form</a>
+              <a href="https://drive.google.com/file/d/1_fIjspC_e8UEbOCUqufBpIOJ7GVbPd5E/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-026 Permit Liquidation Form</a>
+              <a href="https://drive.google.com/drive/u/1/folders/1MZl2BAvcvG3tXzw9Vo3y5TxTrXUUiIrU" target="_blank" rel="noreferrer">LOI/LOE Form</a>
+            </section>
+            </div>
+          </details>
+          <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+            <svg class="theme-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <svg class="theme-icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+          <button class="button button-primary" type="button" data-open-sign-in>EAD Staff Sign-in</button>
+        </nav>
+      </header>
+
+      <section class="public-home" id="home-view">
+        <div class="public-hero">
+          <div class="public-hero-copy">
+            <p class="eyebrow">EXAMINATION & OPERATIONS</p>
+            <h1>Welcome to the<br><span>EAD Portal</span></h1>
+            <p>View Enterprise Assistance Division information and sign in to access office records and operational activity.</p>
+          </div>
+          <div class="visual-orbit orbit-one"></div>
+          <div class="visual-orbit orbit-two"></div>
+        </div>
+
+        <section class="public-request-section" aria-labelledby="public-request-title">
+          <div class="request-section-icon" aria-hidden="true">▤</div>
+          <div class="request-section-copy">
+            <p class="eyebrow">CLIENT SERVICES</p>
+            <h2 id="public-request-title">Request an Examination</h2>
+            <p id="public-request-description">Open the examination request form to provide client and shipment details. This demonstration form does not send or save submissions.</p>
+          </div>
+          <div class="public-request-actions">
+            <a class="button button-primary" href="request-examination.html">Examination request <span aria-hidden="true">→</span></a>
+            <a class="button button-outline" href="manual-permit.html">Manual permit application <span aria-hidden="true">→</span></a>
+          </div>
+        </section>
+
+        <section class="public-client-schedule" aria-labelledby="public-examiner-schedule-title">
+          <div class="public-client-schedule-heading">
+            <div>
+              <p class="eyebrow">CLIENT SERVICES</p>
+              <h2 id="public-examiner-schedule-title">Examiner Area Assignment Schedule</h2>
+              <p>See which examiners are assigned to each service area and shift.</p>
+            </div>
+            <div class="public-client-schedule-controls">
+              <label for="public-examiner-schedule-date">Schedule date</label>
+              <input id="public-examiner-schedule-date" type="date">
+              <button class="button button-outline" id="public-examiner-schedule-refresh" type="button">Refresh</button>
+            </div>
+          </div>
+          <span class="public-schedule-source" id="public-examiner-schedule-source">Loading schedule…</span>
+          <p class="public-client-schedule-status" id="public-examiner-schedule-status" role="status" aria-live="polite">Loading examiner assignments…</p>
+          <div class="table-wrap">
+            <table id="public-examiner-schedule-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+
+
+
+        <section class="public-info-grid" aria-label="EAD office information">
+          <article class="public-info-card function-card">
+            <p class="eyebrow">ENTERPRISE ASSISTANCE DIVISION</p>
+            <h2>Our functional statement</h2>
+            <ul class="function-list">
+              <li>Regulate, monitor, and assist the movement of incoming and outgoing shipments of FAB Registered Enterprises from customs territory and FAB respectively.</li>
+              <li>Ensure FAB Enterprise compliance to all rules and regulations set by the Authority and other government agencies pertaining to import and export, bring-in and out, including local sales and scrap disposals.</li>
+              <li>Ensure efficient and systematic control of the records including process for capturing and maintaining evidence of information from FAB Enterprises.</li>
+            </ul>
+          </article>
+          <article class="public-info-card advisory-card">
+            <p class="eyebrow">OFFICIAL ADVISORIES</p>
+            <h2>Service reminders</h2>
+            <div class="advisory-item"><span class="advisory-date">01 JUL 2026</span><strong>Examination request form</strong><p>Open the request form above. This local demonstration does not submit requests to EAD.</p></div>
+            <div class="advisory-item"><span class="advisory-date">12 OCT 2026</span><strong>LOA requests at the EAD office</strong><p>Submit LOA requests at FED-EAD Office Window 4, Ground Floor, FAB Annex Building. Letter-format LOA requests are no longer accepted by AFAB-Records.</p></div>
+            <p class="office-contact"><strong>Need assistance?</strong> (02) 8236-5010 local 8114/8323 · (047) 935-4010 local 8114/8323</p>
+          </article>
+          <article class="public-info-card news-card">
+            <div class="official-news-heading"><div><p class="eyebrow">PUBLISHED OFFICE UPDATES</p><h2>From the EAD portal</h2></div><a href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">Official portal &amp; banner ↗</a></div>
+            <div class="news-item"><span class="news-date">09 SEP 2026</span><strong>Public consultation on proposed Scrap Traders Accreditation Policy</strong><p>AFAB gathered feedback from FAB enterprises to help shape an accreditation system for scrap traders.</p></div>
+            <div class="news-item"><strong>AFAB and BOC conduct training on fraud prevention and non-intrusive inspection</strong><p>FED and the Bureau of Customs held training for FAB EAD and Ports personnel, including image analysis.</p></div>
+          <div class="news-item"><span class="news-date">09 JUN 2026</span><strong>AFAB holds annual mid-year briefing for enterprises, brokers, and freight forwarders</strong><p>The FAB Enterprise Department - Enterprise Assistance Division held its annual briefing for FAB registered enterprises, accredited customs brokers, scrappers, and freight forwarders.</p></div>
+          <div class="news-item"><span class="news-date">19 MAR 2026</span><strong>AFAB joins CICAC to advance FAB trade facilitation</strong><p>AFAB representatives joined the CICAC General Assembly to discuss trade-sector issues and collaboration opportunities.</p></div>
+          </article>
+
+        </section>
+
+        <footer class="public-footer">
+          <span>EAD Portal</span>
+          <span>For clients and authorized office staff</span>
+        </footer>
+        <aside class="client-chat" aria-label="Client inquiries">
+          <button class="client-chat-toggle" id="client-chat-toggle" type="button" aria-expanded="false" aria-controls="client-chat-panel">Ask EAD / Magtanong</button>
+          <section class="client-chat-panel" id="client-chat-panel" aria-labelledby="client-chat-title" hidden>
+            <header class="client-chat-header">
+              <div><h2 id="client-chat-title">EAD Client Assistant</h2><p id="client-chat-subtitle">Questions and answers</p></div>
+              <button type="button" id="client-chat-close" aria-label="Close assistant">×</button>
+            </header>
+            <div class="client-chat-controls">
+              <label for="client-chat-language">Language / Wika</label>
+              <select id="client-chat-language"><option value="en">English</option><option value="fil">Filipino</option></select>
+            </div>
+            <p class="client-chat-notice" id="client-chat-notice"></p>
+            <p class="client-chat-status" id="client-chat-status" role="status" hidden></p>
+            <div class="client-chat-messages" id="client-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <div class="client-chat-question">
+              <label for="client-chat-questions" id="client-chat-question-label">Choose a question</label>
+              <select id="client-chat-questions"></select>
+            </div>
+            <form class="client-chat-form" id="client-chat-form">
+              <label class="client-chat-visually-hidden" for="client-chat-input" id="client-chat-input-label">Type a question</label>
+              <input id="client-chat-input" type="text" maxlength="500" autocomplete="off">
+              <button type="submit" id="client-chat-send">Send</button>
+            </form>
+          </section>
+        </aside>
+      </section>
+
+      <section class="auth-panel auth-login is-hidden" id="login-view" aria-labelledby="auth-title">
+        <div class="auth-card">
+          <button id="back-to-home" class="back-home" type="button"><span aria-hidden="true">←</span> Back to home</button>
+          <div class="brand brand-dark login-brand">
+            <span class="brand-mark" aria-hidden="true">E</span>
+            <span>EAD <b>Management</b></span>
+          </div>
+          <p class="eyebrow auth-eyebrow">AUTHORIZED STAFF</p>
+          <h2 id="auth-title">EAD Staff Sign-in</h2>
+          <p class="muted">Sign in with your username and password provided by your EAD administrator.</p>
+          <form id="login-form">
+            <label class="field"><span>Username</span><input id="login-username" name="username" type="text" required minlength="3" maxlength="64" autocomplete="username" placeholder="Enter your username"></label>
+            <label class="field"><span>Password</span><input id="login-password" name="password" type="password" required maxlength="256" autocomplete="current-password" placeholder="Enter your password"></label>
+            <button class="button button-primary button-wide" type="submit">Sign in</button>
+          </form>
+          <p class="auth-switch">Need an account? Contact your EAD administrator.</p>
+          <p class="demo-credentials"><strong>Preview admin</strong><br>Username: <code>admin</code><br>Password: <code>Admin123!</code></p>
+          <p class="prototype-note"><span aria-hidden="true">i</span> Demo only. Your signed-in preview identity stays in this tab after refresh; accounts and passwords otherwise reset. Do not use real credentials.</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="session-restore" class="session-restore is-hidden" role="status" aria-live="polite">Restoring your staff session...</div>
+    <div id="app-screen" class="app-shell is-hidden">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand brand-dark sidebar-brand" href="#" aria-label="EAD Portal home">
+          <span class="brand-mark" aria-hidden="true">E</span>
+          <span>EAD <b>Portal</b></span>
+        </a>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-item is-active" data-view="overview"><span class="nav-icon">⌂</span>Dashboard</button>
+          <button class="nav-item" data-view="examinations"><span class="nav-icon">▤</span>Examination Monitoring</button>
+          <button class="nav-item" data-view="examiner-schedule"><span class="nav-icon">▦</span>Examiner Area Assignment</button>
+          <button class="nav-item" data-view="manual-permits"><span class="nav-icon">▣</span>Manual Permit Monitoring</button>
+          <button class="nav-item" data-view="weighbridge"><span class="nav-icon">▦</span>Weighbridge Monitoring</button>
+          <button class="nav-item" data-view="statistical-report"><span class="nav-icon">▥</span>Statistical Report</button>
+          <button class="nav-item" data-view="client-faq"><span class="nav-icon">?</span>Client FAQ</button>
+          <button class="nav-item" data-view="other"><span class="nav-icon">＋</span>Other records <span class="nav-badge">1</span></button>
+          <button class="nav-item admin-only" data-view="users"><span class="nav-icon">♙</span>User accounts</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-help">
+            <div class="help-icon">?</div>
+            <strong>Need help?</strong>
+            <p>Connect your Google Sheets to see live records.</p>
+            <a href="https://support.google.com/docs/" target="_blank" rel="noreferrer">Google Sheets help <span>↗</span></a>
+          </div>
+          <button id="sign-out" class="nav-item sign-out"><span class="nav-icon">↪</span>Sign out</button>
+          <div class="sidebar-version">EAD Portal <span>Preview</span></div>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <button id="menu-toggle" class="icon-button mobile-menu" type="button" aria-label="Toggle navigation">☰</button>
+          <div class="breadcrumb"><span>Enterprise Assistance Division</span><span class="crumb-separator">/</span><strong id="breadcrumb-current">Dashboard</strong></div>
+          <div class="topbar-actions">
+            <span class="preview-pill"><span class="status-dot"></span><span id="preview-label">Sample data</span></span>
+            <button class="theme-toggle-topbar" type="button" id="theme-toggle-staff" aria-label="Toggle dark mode" title="Toggle dark mode">
+              <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="5"></circle>
+                <line x1="12" y1="1" x2="12" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="23"></line>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                <line x1="1" y1="12" x2="3" y2="12"></line>
+                <line x1="21" y1="12" x2="23" y2="12"></line>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+              </svg>
+              <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </button>
+            <button class="icon-button notification-button" type="button" aria-label="Notifications">♧<span></span></button>
+            <div class="profile-menu-wrap">
+              <button class="user-chip" id="profile-menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false">
+                <span class="avatar" id="user-avatar">ED</span>
+                <span class="user-meta"><strong id="user-name">Demo Admin</strong><span id="user-position">Administrator</span></span>
+                <span class="chevron" aria-hidden="true">⌄</span>
+              </button>
+              <div id="profile-menu" class="profile-menu is-hidden" role="menu" aria-label="Account options">
+                <button type="button" role="menuitem" data-profile-action="account">User Account</button>
+                <button type="button" role="menuitem" data-profile-action="password">Change Password</button>
+                <button type="button" role="menuitem" data-profile-action="update">Update User Data</button>
+                <button type="button" role="menuitem" data-profile-action="logout">Log Out</button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="content">
+          <section class="view-panel" id="overview-view">
+            <div class="page-heading dashboard-heading">
+              <div>
+                <p class="eyebrow">OFFICE OPERATIONS OVERVIEW</p>
+                <h1>Dashboard</h1>
+                <p class="muted">A consolidated view of examinations, manual permits, and weighbridge operations.</p>
+              </div>
+              <label class="dashboard-period"><span>Reporting period</span><select id="dashboard-period"><option value="all">All time</option><option value="daily">Today</option><option value="weekly">Last 7 days</option><option value="monthly">Last month</option><option value="quarterly">Last 3 months</option><option value="semiannual">Last 6 months</option><option value="yearly">Last 12 months</option></select></label>
+            </div>
+
+            <div class="dashboard-context"><span id="dashboard-source">Browser preview</span><span id="dashboard-period-description">All time</span></div>
+            <div class="stat-grid">
+              <article class="stat-card">
+                <div class="stat-top"><span class="stat-label">Examination rows</span><span class="stat-icon violet">▤</span></div>
+                <strong class="stat-value" id="overview-examinations">0</strong>
+                <div class="stat-foot"><span>Permit rows filed</span></div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span class="stat-label">Manual permits</span><span class="stat-icon blue">▧</span></div>
+                <strong class="stat-value" id="overview-permits">0</strong>
+                <div class="stat-foot"><span id="overview-permits-pending">0</span><span>pending staff review</span></div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span class="stat-label">Weighbridge slips</span><span class="stat-icon amber">▦</span></div>
+                <strong class="stat-value" id="overview-trips">0</strong>
+                <div class="stat-foot"><span>All listed slip rows</span></div>
+              </article>
+              <article class="stat-card">
+                <div class="stat-top"><span class="stat-label">Net cargo weighed</span><span class="stat-icon green">↗</span></div>
+                <strong class="stat-value" id="overview-cargo">0 <small>MT</small></strong>
+                <div class="stat-foot"><span>Sum of numeric net weights</span></div>
+              </article>
+            </div>
+
+            <div class="dashboard-detail-grid">
+              <section class="panel dashboard-detail">
+                <div class="panel-heading"><div><p class="eyebrow">EXAMINATIONS</p><h2>Examination overview</h2></div><button class="text-button" data-view="examinations" type="button">View records →</button></div>
+                <dl class="dashboard-metrics"><div><dt>Unique requests</dt><dd id="overview-requests">0</dd></div><div><dt>Completed rows</dt><dd><span id="overview-completed">0</span> <small id="overview-completed-rate">0%</small></dd></div><div><dt>Rows without control number</dt><dd id="overview-missing-controls">0</dd></div></dl>
+                <p class="dashboard-detail-note">Requests count distinct control numbers; statuses count rows.</p>
+              </section>
+              <section class="panel dashboard-detail">
+                <div class="panel-heading"><div><p class="eyebrow">MANUAL PERMITS</p><h2>Application pipeline</h2></div><button class="text-button" data-view="manual-permits" type="button">View permits →</button></div>
+                <dl class="dashboard-metrics" id="dashboard-permit-statuses"></dl>
+                <div class="dashboard-breakdown-title">By permit type</div><div class="dashboard-type-list" id="dashboard-permit-types"></div>
+              </section>
+              <section class="panel dashboard-detail">
+                <div class="panel-heading"><div><p class="eyebrow">WEIGHBRIDGE</p><h2>Slip completion</h2></div><button class="text-button" data-view="weighbridge" type="button">View slips →</button></div>
+                <dl class="dashboard-metrics"><div><dt>With tare out</dt><dd id="overview-tare-out">0</dd></div><div><dt>Without tare out</dt><dd id="overview-no-tare-out">0</dd></div><div><dt>Missing or invalid net weight</dt><dd id="overview-missing-weight">0</dd></div></dl>
+                <p class="dashboard-detail-note">Net cargo excludes blank and non-numeric net weights.</p>
+              </section>
+            </div>
+
+            <div class="charts-grid">
+              <section class="panel chart-panel bar-chart-panel">
+                <div class="panel-heading chart-heading">
+                  <div><h2>Activity over time</h2><p class="muted" id="bar-chart-subtitle">Monthly totals for the selected period</p></div>
+                  <label class="chart-select-label"><span>Measure</span><select id="chart-metric" aria-label="Chart measure"><option value="examinations">Examination rows</option><option value="permits">Manual permits</option><option value="trips">Weighbridge slips</option><option value="cargo">Net cargo (MT)</option></select></label>
+                </div>
+                <div class="period-tabs" role="group" aria-label="Chart time period">
+                  <button class="period-tab is-active" type="button" data-period="monthly" aria-pressed="true">Monthly</button>
+                  <button class="period-tab" type="button" data-period="quarterly" aria-pressed="false">Quarterly</button>
+                  <button class="period-tab" type="button" data-period="semiannual" aria-pressed="false">Semi-annual</button>
+                  <button class="period-tab" type="button" data-period="annual" aria-pressed="false">Annual</button>
+                </div>
+                <div class="bar-chart-wrap" id="bar-chart"></div>
+              </section>
+              <section class="panel chart-panel pie-chart-panel">
+                <div class="panel-heading">
+                  <div><h2>Examination status</h2><p class="muted">Rows in the selected reporting period</p></div>
+                </div>
+                <div class="pie-layout">
+                  <div id="status-pie" class="status-pie" role="img" aria-label="Examination status pie chart"></div>
+                  <div id="status-legend" class="pie-legend"></div>
+                </div>
+              </section>
+            </div>
+
+            <div class="dashboard-grid">
+              <section class="panel activity-panel">
+                <div class="panel-heading">
+                  <div><h2>Recent records</h2><p class="muted">Records from the latest dates across the three operations, not an audit log</p></div>
+                </div>
+                <div class="activity-list" id="recent-activity"></div>
+              </section>
+              <section class="panel sources-panel">
+                <div class="panel-heading">
+                  <div><h2>Data sources</h2><p class="muted" id="dashboard-source-detail">Snapshot data and browser-local permits</p></div>
+                  <span class="source-count" id="dashboard-source-badge">Preview</span>
+                </div>
+                <a class="source-item" href="https://docs.google.com/spreadsheets/d/1ztpFt4sF9evjmM_d3s5IpRVDKnRg_kUcFTJQhIuHWxQ/edit?gid=740496544#gid=740496544" target="_blank" rel="noreferrer">
+                  <span class="sheet-icon">▦</span><span><strong>FAB Examination Monitoring</strong><small id="dashboard-examination-source-count"></small></span><span class="external-link">↗</span>
+                </a>
+                <a class="source-item" href="https://docs.google.com/spreadsheets/d/1Db9p7qFapfaharScw2vG7ZlPRwqAtUFWxJxgxVfwt90/edit?gid=470700951#gid=470700951" target="_blank" rel="noreferrer">
+                  <span class="sheet-icon">▦</span><span><strong>Weighbridge Monitoring</strong><small id="dashboard-weighbridge-source-count"></small></span><span class="external-link">↗</span>
+                </a>
+                <button class="source-item dashboard-source-link" data-view="manual-permits" type="button">
+                  <span class="sheet-icon">▧</span><span><strong>Manual Permit Monitoring</strong><small id="dashboard-permit-source-count"></small></span><span class="external-link">→</span>
+                </button>
+                <a class="source-item source-pending" href="https://docs.google.com/spreadsheets/d/12EmTlzu-NI7ZPDEhaKiQc0djZSGOzgvP5aJ84MHBiyo/edit?gid=720680029#gid=720680029" target="_blank" rel="noreferrer">
+                  <span class="sheet-icon">◷</span><span><strong>Additional workbook</strong><small>Sign-in required to view</small></span><span class="external-link">↗</span>
+                </a>
+              </section>
+            </div>
+            <div class="sample-disclaimer" id="dashboard-date-note"></div>
+            <section class="office-portal-panel" aria-labelledby="dashboard-office-title">
+              <div class="office-portal-banner">
+                <div><p class="eyebrow">OFFICIAL EAD PORTAL</p><h2 id="dashboard-office-title">Office details &amp; updates</h2><a href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">View original portal and banner ↗</a></div>
+              </div>
+              <div class="office-portal-content">
+                <article class="portal-detail-card">
+                  <p class="eyebrow">FUNCTIONAL STATEMENT</p>
+                  <h3>Enterprise Assistance Division</h3>
+                  <ul class="function-list">
+                    <li>Regulate, monitor, and assist the movement of incoming and outgoing shipments of FAB Registered Enterprises.</li>
+                    <li>Support enterprise compliance with Authority and government rules for imports, exports, local sales, and scrap disposals.</li>
+                    <li>Maintain efficient, systematic records and evidence of information from FAB Enterprises.</li>
+                  </ul>
+                </article>
+                <article class="portal-detail-card">
+                  <p class="eyebrow">CURRENT SERVICE ADVISORIES</p>
+                  <div class="advisory-item"><span class="advisory-date">01 JUL 2026</span><strong>Examination request form</strong><p>This demonstration form is for preview only; contact EAD directly to file an official request.</p></div>
+                  <div class="advisory-item"><span class="advisory-date">12 OCT 2026</span><strong>LOA requests at the EAD office</strong><p>FED-EAD Office Window 4, Ground Floor, FAB Annex Building. Letter-format LOA requests are no longer accepted by AFAB-Records.</p></div>
+                  <p class="office-contact"><strong>EAD assistance:</strong> (02) 8236-5010 local 8114/8323 · (047) 935-4010 local 8114/8323</p>
+                </article>
+                <article class="portal-detail-card portal-news">
+                  <div class="official-news-heading"><div><p class="eyebrow">PUBLISHED OFFICE UPDATES</p><h3>Latest from the EAD portal</h3></div><a href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">View updates ↗</a></div>
+                  <div class="news-item"><span class="news-date">09 SEP 2026</span><strong>Public consultation on proposed Scrap Traders Accreditation Policy</strong><p>AFAB gathered feedback from FAB enterprises to help shape an accreditation system for scrap traders.</p></div>
+                  <div class="news-item"><strong>AFAB and BOC conduct training on fraud prevention and non-intrusive inspection</strong><p>FED and the Bureau of Customs held training for FAB EAD and Ports personnel, including image analysis.</p></div>
+                  <div class="news-item"><span class="news-date">09 JUN 2026</span><strong>AFAB holds annual mid-year briefing for enterprises, brokers, and freight forwarders</strong><p>FED-EAD held its annual briefing for FAB registered enterprises, accredited customs brokers, scrappers, and freight forwarders.</p></div>
+                  <div class="news-item"><span class="news-date">19 MAR 2026</span><strong>AFAB joins CICAC to advance FAB trade facilitation</strong><p>AFAB representatives joined the CICAC General Assembly to discuss trade-sector issues and collaboration opportunities.</p></div>
+                </article>
+                <article class="portal-detail-card portal-news portal-resources">
+                  <div class="official-news-heading"><div><p class="eyebrow">OFFICIAL EAD RESOURCES</p><h3>Services, systems, fees &amp; forms</h3></div><a href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">Open full portal for current versions ↗</a></div>
+                  <div class="portal-resource-grid">
+                    <section class="portal-resource-group">
+                      <h3>Online services &amp; schedules</h3>
+                      <a href="request-examination.html">Examination Request <span>Client form</span></a>
+                      <a href="manual-permit.html">Manual Permit Application <span>Client form</span></a>
+                      <a href="https://www.cognitoforms.com/AuthorityOfTheFreeportAreaOfBataan/AdmissionPermitLOILOEApproval" target="_blank" rel="noreferrer">IMPEX Approval</a>
+                      <a href="https://www.cognitoforms.com/AuthorityOfTheFreeportAreaOfBataan/BillOfLadingAirwayBillSubmission" target="_blank" rel="noreferrer">AWB/BL Submission</a>
+                      <a href="https://drive.google.com/file/d/1CO8oluL6L0dsUGNIS-5uv0K-kikdOE68/view?usp=sharing" target="_blank" rel="noreferrer">Request for LOA</a>
+                      <a href="https://drive.google.com/file/d/1O1w2vr0EFTz1Yne5Kc_tKbirmv4Oxjgu/view?usp=sharing" target="_blank" rel="noreferrer">LOA Application Form</a>
+                      <a href="https://drive.google.com/open?id=1w2HiCHUrerqMAu1yCaMdoWKD8Uz_auM6P5IPof0jIUk" target="_blank" rel="noreferrer">Daily Examiner's Schedule</a>
+                      <a href="https://www.cognitoforms.com/AuthorityOfTheFreeportAreaOfBataan/EADOnlineSystemRegistration" target="_blank" rel="noreferrer">EAD Online System Registration <span>External system</span></a>
+                    </section>
+                    <section class="portal-resource-group">
+                      <h3>Policies &amp; procedures</h3>
+                      <a href="https://drive.google.com/file/d/1wd1l_6YMgdcovAvzWgX7mlSYmrKmr3_7/view?usp=sharing" target="_blank" rel="noreferrer">Policy Guideline on Incoming and Outgoing Articles to and from the FAB</a>
+                      <a href="https://drive.google.com/file/d/1iOk_NpfVb8tuvOijNWDIm2Uy9soVhcTH/view?usp=sharing" target="_blank" rel="noreferrer">Policy on the Trading of Imported Motor Vehicles</a>
+                      <a href="https://drive.google.com/file/d/10yeCGxFQizq6k471k1VUKTlsUZv5no9t/view?usp=drive_link" target="_blank" rel="noreferrer">Procedure for Issuance of Permits</a>
+                      <a href="https://drive.google.com/file/d/1xd_m2yt_gfOwYG83vz2UYbPmm7w8cPPZ/view?usp=sharing" target="_blank" rel="noreferrer">Procedure on Examination of Articles</a>
+                      <a href="https://drive.google.com/file/d/1UEWI2ok9XZhPzxQfL9R781TsytjRSBE9/view?usp=sharing" target="_blank" rel="noreferrer">FAB Anti-Overloading Policy</a>
+                    </section>
+                    <section class="portal-resource-group">
+                      <h3>EAD system links</h3>
+                      <a href="https://login.intercommerce.com.ph/login" target="_blank" rel="noreferrer">INS - eBIBO System</a>
+                      <a href="https://www.intercommerce.com.ph/login.asp?home=home" target="_blank" rel="noreferrer">INS - ETAPS/AEDS</a>
+                      <a href="https://apps1.ekonek.com/AFABPBIPBO/" target="_blank" rel="noreferrer">EKP - ePBI/ePBO System</a>
+                      <a href="https://apps1.ekonek.com/etaps/" target="_blank" rel="noreferrer">EKP - ETAPS</a>
+                      <a href="https://apps1.ekonek.com/AFAB-AEDS/login" target="_blank" rel="noreferrer">EKP - AEDS</a>
+                    </section>
+                    <section class="portal-resource-group">
+                      <h3>Fees &amp; downloadable forms</h3>
+                      <a href="https://drive.google.com/file/d/1rvtba3t58ck3lYjkGRD2Bb1Yft0M0Ov9/view?usp=sharing" target="_blank" rel="noreferrer">EAD Table of Fees</a>
+                      <a href="https://drive.google.com/file/d/1JQYYdIHnuoqgV7NjfS-Veze082KTJ5Cq/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-014 Scrap and Waste Disposal Form</a>
+                      <a href="https://drive.google.com/file/d/1xa3Ioi1RLC4lrPIl9kdSdvay-iOvcOVw/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-018 List of Authorized Signatories and Representatives</a>
+                      <a href="https://drive.google.com/file/d/1s3UAfroHnaqXeO8EL3ErGjtYYlYkZxEC/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-025 LOA Liquidation Form</a>
+                      <a href="https://drive.google.com/file/d/1_fIjspC_e8UEbOCUqufBpIOJ7GVbPd5E/view?usp=sharing" target="_blank" rel="noreferrer">EAD-FM-026 Permit Liquidation Form</a>
+                      <a href="https://drive.google.com/drive/u/1/folders/1MZl2BAvcvG3tXzw9Vo3y5TxTrXUUiIrU" target="_blank" rel="noreferrer">LOI/LOE Form</a>
+                    </section>
+                    <section class="portal-resource-group portal-issuances">
+                      <h3>EAD issuances</h3>
+                      <ul>
+                        <li>MC2026-126 Implementation of the LOA Application Form</li>
+                        <li>Advisory on Entry Restrictions at the FAB Annex Building Grounds</li>
+                        <li>MC2024-105 Process on Disposal of Wastes</li>
+                        <li>MC2024-005 on Institution of Manual Processing of Select Automated Services of EAD</li>
+                        <li>Advisory on Reportorial Requirements Submission</li>
+                      </ul>
+                      <a class="resource-source-link" href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">Open issuances on the official EAD portal ↗</a>
+                    </section>
+                  </div>
+                </article>
+              </div>
+              <p class="office-source-note">Office information and announcements are summarized from the <a href="https://sites.google.com/afab.gov.ph/eadportal/home" target="_blank" rel="noreferrer">official EAD portal</a>. Check the source for the latest notices.</p>
+            </section>
+          </section>
+
+          <section class="view-panel is-hidden" id="records-view">
+            <div class="page-heading records-heading">
+              <div>
+                <p class="eyebrow" id="records-eyebrow">RECORDS</p>
+                <h1 id="records-title">Examination Monitoring</h1>
+                <p class="muted" id="records-subtitle">A searchable sample view of examination activity.</p>
+              </div>
+              <div class="heading-actions" id="records-actions">
+                <a class="button button-outline is-hidden" id="source-csv-download" href="data/fab-examination-A-AH.csv" download>Download full A–AH CSV</a>
+                <button class="button button-outline" id="export-button" type="button"><span>↓</span> Export CSV</button>
+                <button class="button button-outline is-hidden" id="manage-accreditation" type="button">Company accreditation</button>
+                <button class="button button-primary" id="add-record" type="button"><span>＋</span> Add weighbridge entry</button>
+              </div>
+            </div>
+            <section id="examination-summary" class="examination-summary is-hidden" aria-label="Examination entry totals">
+              <article class="examination-summary-card"><span>Number of entries</span><strong id="summary-total">0</strong></article>
+              <article class="examination-summary-card"><span>Completed</span><strong id="summary-completed">0</strong></article>
+              <article class="examination-summary-card"><span>Partial</span><strong id="summary-partial">0</strong></article>
+              <article class="examination-summary-card"><span>Cancelled shipment</span><strong id="summary-cancelled">0</strong></article>
+              <article class="examination-summary-card"><span>SWDF</span><strong id="summary-swdf">0</strong></article>
+              <article class="examination-summary-card"><span>Petron shipment</span><strong id="summary-petron">0</strong></article>
+              <article class="examination-summary-card"><span>For PBI processing</span><strong id="summary-pbi">0</strong></article>
+            </section>
+            <section id="weighbridge-summary" class="examination-summary is-hidden" aria-label="Weighbridge trip totals">
+              <article class="examination-summary-card"><span>Number of recorded weighbridge trips</span><strong id="weighbridge-summary-total">0</strong></article>
+              <article class="examination-summary-card"><span>With tare-out</span><strong id="weighbridge-summary-tare-out">0</strong></article>
+              <article class="examination-summary-card"><span>No tare-out</span><strong id="weighbridge-summary-no-tare-out">0</strong></article>
+              <p class="weighbridge-summary-note" id="weighbridge-summary-classification-note"></p>
+            </section>
+            <section id="pending-notice" class="pending-notice is-hidden">
+              <div class="pending-icon">◷</div>
+              <div><strong>Workbook access is required</strong><p>The provided workbook requires permission from its owner. Ask an administrator to confirm that the authorized data source can access it.</p></div>
+              <a class="button button-outline" href="https://docs.google.com/spreadsheets/d/12EmTlzu-NI7ZPDEhaKiQc0djZSGOzgvP5aJ84MHBiyo/edit?gid=720680029#gid=720680029" target="_blank" rel="noreferrer">Open workbook ↗</a>
+            </section>
+            <section id="records-panel" class="panel records-panel">
+              <div class="table-toolbar">
+                <div class="table-context"><strong id="record-count">0 records</strong><span id="record-source-status">Google Sheets snapshot</span></div>
+                <div class="record-controls">
+                  <select id="record-period-filter" aria-label="Filter transactions by period">
+                    <option value="all">All time</option><option value="daily">Today</option><option value="weekly">Last 7 days</option><option value="monthly">Last month</option><option value="specific-month">Choose month</option><option value="quarterly">Last 3 months</option><option value="semiannual">Last 6 months</option><option value="yearly">Last 12 months</option>
+                  </select>
+                  <input id="record-month-filter" class="monitoring-month-filter" type="month" aria-label="Select transaction month" hidden>
+                  <label class="search-field"><span aria-hidden="true">⌕</span><input id="record-search" type="search" placeholder="Search records..." aria-label="Search records"></label>
+                </div>
+              </div>
+              <p class="monitoring-period-note" id="record-period-note" role="status"></p>
+              <form id="permit-update-panel" class="permit-update-panel is-hidden">
+                <div class="permit-update-heading">
+                  <strong>Shipment quick update</strong>
+                  <span id="permit-update-summary"></span>
+                </div>
+                <div class="permit-update-fields">
+                  <label class="field"><span>Shipment status</span><select id="permit-status"><option value="">Select status to apply</option></select></label>
+                  <label class="field"><span>Cleared by</span><select id="permit-cleared-by"><option value="">Select person to apply</option></select></label>
+                  <button class="button button-primary" id="permit-update-save" type="submit" disabled>Update shipment</button>
+                </div>
+                <p>Applies the selected values to every row with this exact permit number. “Cleared by” is saved in the sheet’s Attended by column.</p>
+              </form>
+              <div class="table-wrap">
+                <table id="records-table">
+                  <thead></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="table-footer">
+                <span id="table-summary"></span>
+                <div class="pager">
+                  <button class="button button-outline" id="previous-page" type="button" aria-label="Previous page">Previous</button>
+                  <span id="page-indicator">Page 1 of 1</span>
+                  <button class="button button-outline" id="next-page" type="button" aria-label="Next page">Next</button>
+                </div>
+                <span id="table-mode-label">Snapshot data</span>
+              </div>
+            </section>
+            <div class="sample-disclaimer" id="snapshot-disclaimer"><span>i</span> Records are exported snapshots, not live connections. Local preview changes are not written back to Google Sheets.</div>
+          </section>
+
+          <section class="view-panel is-hidden" id="users-view">
+            <div class="page-heading records-heading">
+              <div>
+                <p class="eyebrow">ADMINISTRATION</p>
+                <h1>User accounts</h1>
+                <p class="muted">Set up staff accounts from the EAD organizational chart and assign each person’s position.</p>
+              </div>
+              <button class="button button-primary" id="add-user" type="button"><span>＋</span> Create user account</button>
+            </div>
+            <section class="panel records-panel">
+              <div class="table-toolbar">
+                <div class="table-context"><strong id="user-count">0 users</strong><span>Accounts created by administrators</span></div>
+                <label class="search-field"><span aria-hidden="true">⌕</span><input id="user-search" type="search" placeholder="Search users..." aria-label="Search users"></label>
+              </div>
+              <div class="table-wrap">
+                <table id="users-table">
+                  <thead><tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Position</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="table-footer"><span id="user-table-summary"></span><span>Accounts are stored in Google Sheets</span></div>
+            </section>
+            <div class="sample-disclaimer"><span>i</span> Administrators assign each staff account a unique username and temporary password. Passwords are stored as salted hashes in the connected Google Sheet.</div>
+          </section>
+
+          <section class="view-panel is-hidden" id="manual-permits-view">
+            <div class="page-heading records-heading">
+              <div>
+                <p class="eyebrow">CLIENT QUEUE &amp; STAFF RECORDS</p>
+                <h1>Manual Permit Monitoring</h1>
+                <p class="muted">Review client applications and maintain PBI, PBO, ENGP, EXGP, and transfer notification records.</p>
+              </div>
+              <div class="heading-actions">
+                <a class="button button-outline" href="manual-permit.html" target="_blank" rel="noreferrer">Open client form</a>
+                <button class="button button-primary" id="manual-permit-add" type="button"><span>＋</span> Add staff record</button>
+              </div>
+            </div>
+            <section class="examination-summary manual-permit-summary" aria-label="Manual permit request totals">
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="all" aria-controls="manual-permit-table" aria-pressed="true"><span>All records</span><strong id="manual-permit-total">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="review" aria-controls="manual-permit-table" aria-pressed="false"><span>Pending staff review</span><strong id="manual-permit-pending">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="issued" aria-controls="manual-permit-table" aria-pressed="false"><span>Issued / completed</span><strong id="manual-permit-issued">0</strong></button>
+            </section>
+            <section class="examination-summary manual-permit-type-summary" aria-label="Manual permit records by type">
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="type" data-permit-type="PBI" aria-controls="manual-permit-table" aria-pressed="false"><span>PBI</span><strong data-manual-permit-type-count="PBI">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="type" data-permit-type="PBO" aria-controls="manual-permit-table" aria-pressed="false"><span>PBO</span><strong data-manual-permit-type-count="PBO">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="type" data-permit-type="ENGP" aria-controls="manual-permit-table" aria-pressed="false"><span>ENGP</span><strong data-manual-permit-type-count="ENGP">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="type" data-permit-type="EXGP" aria-controls="manual-permit-table" aria-pressed="false"><span>EXGP</span><strong data-manual-permit-type-count="EXGP">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="type" data-permit-type="Transfer Notification" aria-controls="manual-permit-table" aria-pressed="false"><span>TN (Transfer Notification)</span><strong data-manual-permit-type-count="Transfer Notification">0</strong></button>
+            </section>
+            <section class="panel records-panel">
+              <div class="table-toolbar">
+                <div class="table-context"><strong id="manual-permit-count">0 records</strong><span id="manual-permit-source">Local preview</span></div>
+                <div class="manual-permit-controls">
+                  <select id="manual-permit-period-filter" aria-label="Filter transactions by period">
+                    <option value="all">All time</option><option value="daily">Today</option><option value="weekly">Last 7 days</option><option value="monthly">Last month</option><option value="specific-month">Choose month</option><option value="quarterly">Last 3 months</option><option value="semiannual">Last 6 months</option><option value="yearly">Last 12 months</option>
+                  </select>
+                  <input id="manual-permit-month-filter" class="monitoring-month-filter" type="month" aria-label="Select transaction month" hidden>
+                  <select id="manual-permit-type-filter" aria-label="Filter by permit type"><option value="">All permit types</option></select>
+                  <select id="manual-permit-status-filter" aria-label="Filter by status"><option value="">All statuses</option></select>
+                  <label class="search-field"><span aria-hidden="true">⌕</span><input id="manual-permit-search" type="search" placeholder="Search enterprise, control no., document..." aria-label="Search manual permit records"></label>
+                  <button class="button button-outline" id="manual-permit-export" type="button">Export CSV</button>
+                </div>
+              </div>
+              <p class="monitoring-period-note" id="manual-permit-period-note" role="status"></p>
+              <div class="table-wrap">
+                <table id="manual-permit-table">
+                  <thead><tr><th>Date</th><th>Type</th><th>Control no.</th><th>Enterprise</th><th>Document ref.</th><th>Status</th><th>Valid until</th><th>Actions</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+            <div class="sample-disclaimer" id="manual-permit-disclaimer"><span>i</span> Client submissions enter the staff review queue. Control numbers are assigned automatically when permits are issued or completed.</div>
+          </section>
+
+          <section class="view-panel is-hidden" id="statistical-report-view">
+            <div class="page-heading records-heading">
+              <div>
+                <p class="eyebrow">HISTORICAL STATISTICS</p>
+                <h1>EAD Statistical Report</h1>
+                <p class="muted">Historical statistics and saved monthly reports, shown separately.</p>
+              </div>
+              <div class="heading-actions">
+                <a class="button button-outline" href="EAD%20Statistical%20Report%202019-2026.xlsx" download>Download full Excel report</a>
+              </div>
+            </div>
+            <div class="stat-report-notice">
+              <strong>Historical snapshot, not live monitoring data.</strong>
+              2026 covers January–October only. A dash means unavailable or not applicable, not zero.
+              Constructive quantities and PHP values include all purposes in the source sheets and may not match the published transaction totals.
+            </div>
+            <div class="stat-report-filters panel">
+              <label class="field"><span>Year</span><select id="stat-report-year"><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option></select></label>
+              <label class="field"><span>View</span><select id="stat-report-period"><option value="monthly">Monthly</option><option value="annual">Yearly</option></select></label>
+              <label class="field"><span>Month</span><select id="stat-report-month"><option value="">All months</option><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select></label>
+              <label class="field"><span>Category</span><select id="stat-report-category"><option value="">All categories</option><option>Import</option><option>Export</option><option>Constructive import</option><option>Constructive export</option><option>Trucks</option></select></label>
+            </div>
+            <p id="stat-report-error" class="stat-report-error is-hidden" role="alert"></p>
+            <section id="stat-report-dashboard" class="stat-dashboard" aria-labelledby="stat-dashboard-heading">
+              <div class="stat-dashboard-heading">
+                <div><p class="eyebrow">HISTORICAL SNAPSHOT</p><h2 id="stat-dashboard-heading">Report overview</h2></div>
+                <p id="stat-dashboard-period" class="muted"></p>
+              </div>
+              <div class="stat-dashboard-grid">
+                <div class="stat-card"><span class="stat-label">Reported transactions</span><strong class="stat-value" id="stat-dashboard-transactions">—</strong><span class="stat-foot">Trade categories only</span></div>
+                <div class="stat-card"><span class="stat-label">Reported trucks</span><strong class="stat-value" id="stat-dashboard-trucks">—</strong><span class="stat-foot">Excludes vessels</span></div>
+                <div class="stat-card"><span class="stat-label">Reported value (USD)</span><strong class="stat-value" id="stat-dashboard-usd">—</strong><span class="stat-foot">Trade categories only</span></div>
+              </div>
+              <div class="panel stat-dashboard-breakdown">
+                <h3>Transactions by category</h3>
+                <div id="stat-dashboard-breakdown"></div>
+                <p class="dashboard-detail-note">Totals include available values only. Coverage varies; see the summary table and source data issues below.</p>
+              </div>
+            </section>
+            <section class="panel monthly-stat-dashboard" aria-labelledby="monthly-stat-dashboard-heading">
+              <div class="stat-dashboard-heading">
+                <div><p class="eyebrow">SAVED SHARED REPORT</p><h2 id="monthly-stat-dashboard-heading">Monthly report overview</h2></div>
+              </div>
+              <p class="dashboard-detail-note">Load a saved month to see its figures. These reports are separate from the historical snapshot above.</p>
+              <div class="monthly-stat-load">
+                <label class="field"><span>Report month</span><input id="monthly-stat-month" type="month"></label>
+                <button class="button button-outline" id="monthly-stat-load" type="button">Load month</button>
+              </div>
+              <p id="monthly-stat-status" role="status">Choose a month and select Load month. Shared reports require a connected Google Sheets backend.</p>
+              <div id="monthly-stat-dashboard-content" role="status">No saved monthly report loaded.</div>
+              <details class="monthly-stat-entry" id="monthly-stat-entry">
+                <summary>Enter or edit a monthly report</summary>
+                <p>Blank fields mean unavailable, not zero. The dashboard shows saved values, not unsaved edits.</p>
+                <form id="monthly-stat-form" class="is-hidden">
+                  <h2 id="monthly-stat-heading"></h2>
+                  <p>Enter non-negative values; quantities may use multiple units. Leave unavailable values blank.</p>
+                  <fieldset id="monthly-stat-fields">
+                    <legend class="sr-only">Monthly statistical data</legend>
+                    <div id="monthly-stat-categories"></div>
+                  </fieldset>
+                  <div class="monthly-stat-actions">
+                    <button class="button button-primary" type="submit">Save shared report</button>
+                    <button class="button button-outline" id="monthly-stat-print-button" type="button">Print report</button>
+                  </div>
+                </form>
+              </details>
+            </section>
+            <section class="panel records-panel stat-report-panel" aria-labelledby="impex-report-heading">
+              <div class="table-toolbar"><div class="table-context"><strong id="impex-report-heading">IMPEX Report</strong></div></div>
+              <p class="monitoring-period-note">Detailed examination snapshot records for the selected year. The month and category filters above apply only to historical statistics, not this table.</p>
+              <div class="impex-filters" style="margin-bottom: 1.5rem; padding: 1rem; background-color: rgba(0, 0, 0, 0.02); border-radius: 0.5rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                  <div>
+                    <label for="impex-search-type" style="display: block; font-weight: 500; margin-bottom: 0.5rem;">Transaction Type</label>
+                    <select id="impex-search-type" style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 0.25rem;">
+                      <option value="">All Types</option>
+                      <option value="IMPORT">Import</option>
+                      <option value="EXPORT">Export</option>
+                      <option value="FARM-IN">Farm-In</option>
+                      <option value="FARM-OUT">Farm-Out</option>
+                      <option value="INTRA ZONESALE/TRANSFER">Intra Zonesale/Transfer</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="impex-search-company" style="display: block; font-weight: 500; margin-bottom: 0.5rem;">Company Name</label>
+                    <input type="text" id="impex-search-company" placeholder="Search company..." style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 0.25rem; box-sizing: border-box;">
+                  </div>
+                  <div>
+                    <label for="impex-search-permit" style="display: block; font-weight: 500; margin-bottom: 0.5rem;">Permit Number</label>
+                    <input type="text" id="impex-search-permit" placeholder="Search permit..." style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 0.25rem; box-sizing: border-box;">
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+                  <div>
+                    <label for="impex-search-port" style="display: block; font-weight: 500; margin-bottom: 0.5rem;">Port/Transhipment Port</label>
+                    <input type="text" id="impex-search-port" placeholder="Search port..." style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 0.25rem; box-sizing: border-box;">
+                  </div>
+                  <div>
+                    <label for="impex-search-examiner" style="display: block; font-weight: 500; margin-bottom: 0.5rem;">Examiner Name</label>
+                    <input type="text" id="impex-search-examiner" placeholder="Search examiner..." style="width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 0.25rem; box-sizing: border-box;">
+                  </div>
+                  <div style="display: flex; align-items: flex-end; gap: 0.5rem;">
+                    <button id="impex-search-clear" class="button button-outline" style="flex: 1;">Clear Filters</button>
+                  </div>
+                </div>
+              </div>
+              <div class="table-wrap stat-report-table-wrap"><table id="impex-report-table"><thead></thead><tbody></tbody></table></div>
+              <div class="table-footer">
+                <span id="impex-report-count" role="status"></span>
+                <div class="pager">
+                  <button class="button button-outline" id="impex-report-previous" type="button">Previous</button>
+                  <span id="impex-report-page"></span>
+                  <button class="button button-outline" id="impex-report-next" type="button">Next</button>
+                </div>
+              </div>
+            </section>
+            <div id="stat-report-content">
+              <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-summary-heading">
+                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-summary-heading">Transactions, trucks and USD values</strong></div></div>
+                <p class="monitoring-period-note">Counts and USD values follow the published IMPEX summary. Truck counts sum LCL, 20-, 40- and 45-foot entries and exclude vessels.</p>
+                <div class="table-wrap stat-report-table-wrap"><table id="stat-report-summary"><thead></thead><tbody></tbody></table></div>
+              </section>
+              <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-quantity-heading">
+                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-quantity-heading">Source quantities by unit</strong></div></div>
+                <p class="monitoring-period-note">Numeric source quantities only. Units are shown separately and are not interchangeable; missing or non-numeric entries are excluded.</p>
+                <div class="table-wrap stat-report-table-wrap"><table id="stat-report-quantities"><thead></thead><tbody></tbody></table></div>
+                <div class="table-footer">
+                  <span id="stat-report-quantity-count" role="status"></span>
+                  <div class="pager">
+                    <button class="button button-outline" id="stat-report-quantity-previous" type="button">Previous</button>
+                    <span id="stat-report-quantity-page"></span>
+                    <button class="button button-outline" id="stat-report-quantity-next" type="button">Next</button>
+                  </div>
+                </div>
+              </section>
+              <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-peso-heading">
+                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-peso-heading">Constructive source values (PHP)</strong></div></div>
+                <p class="monitoring-period-note">Numeric source-sheet values only, including all purposes; not necessarily the same records as the published USD totals.</p>
+                <div class="table-wrap stat-report-table-wrap"><table id="stat-report-pesos"><thead></thead><tbody></tbody></table></div>
+              </section>
+              <details class="panel stat-report-issues">
+                <summary>Source data issues for this selection</summary>
+                <div id="stat-report-issues" role="status"></div>
+              </details>
+              <p class="sample-disclaimer">The Excel download contains the full report, source paths and definitions. It is not filtered by the selections above.</p>
+            </div>
+          </section>
+
+          <section class="view-panel is-hidden" id="client-faq-view">
+            <div class="page-heading records-heading">
+              <div><p class="eyebrow">CLIENT ASSISTANT</p><h1>Client FAQ</h1><p class="muted">Manage staff-added questions and answers shown to clients.</p></div>
+              <div class="heading-actions"><button class="button button-outline" id="client-faq-reload" type="button">Reload</button><button class="button button-primary" id="client-faq-add" type="button">＋ Add question</button></div>
+            </div>
+            <p class="sample-disclaimer">Saved entries are public. Do not include personal or confidential information. Enter a complete question and answer in at least one language. If the selected language is unavailable, clients see the other language. The original built-in answers are maintained in the site code.</p>
+            <p class="client-faq-status" id="client-faq-status" role="status"></p>
+            <section class="panel client-faq-editor" id="client-faq-editor" aria-labelledby="client-faq-editor-title" hidden>
+              <h2 id="client-faq-editor-title">Add question</h2>
+              <form id="client-faq-form">
+                <label class="field"><span>Category</span><select name="category" required><option value="services">Online services &amp; schedules</option><option value="policies">Policies &amp; procedures</option><option value="updates">Published office updates</option></select></label>
+                <label class="field"><span>English question</span><input name="questionEn" type="text" maxlength="500"></label>
+                <label class="field"><span>English answer</span><textarea name="answerEn" rows="3" maxlength="4000"></textarea></label>
+                <label class="field"><span>Filipino question</span><input name="questionFil" type="text" maxlength="500"></label>
+                <label class="field"><span>Filipino answer</span><textarea name="answerFil" rows="3" maxlength="4000"></textarea></label>
+                <div class="modal-actions"><button class="button button-outline" id="client-faq-cancel" type="button">Cancel</button><button class="button button-primary" id="client-faq-save" type="submit">Save question</button></div>
+              </form>
+            </section>
+            <section class="panel records-panel">
+              <div class="table-toolbar"><div class="table-context"><strong>Staff-added questions</strong><span id="client-faq-count">Loading...</span></div></div>
+              <div class="table-wrap"><table id="client-faq-table"><thead><tr><th scope="col">Category</th><th scope="col">English</th><th scope="col">Filipino</th><th scope="col">Actions</th></tr></thead><tbody></tbody></table></div>
+            </section>
+          </section>
+
+          <section class="view-panel is-hidden" id="examiner-schedule-view">
+            <div class="page-heading records-heading examiner-schedule-heading">
+              <div>
+                <p class="eyebrow">DAILY DUTY ROSTER</p>
+                <h1>Examiner Area Assignment Schedule</h1>
+                <p class="muted">Assign examiners to shifts and operational areas, then review or print the daily roster.</p>
+              </div>
+              <div class="heading-actions">
+                <button class="button button-outline" id="examiner-schedule-print" type="button">Print daily schedule</button>
+                <button class="button button-primary" id="examiner-schedule-add" type="button"><span>＋</span> Add assignment</button>
+              </div>
+            </div>
+            <section class="examination-summary examiner-schedule-summary" aria-label="Daily examiner schedule totals">
+              <article class="examination-summary-card"><span>Assignments</span><strong id="examiner-schedule-total">0</strong></article>
+              <article class="examination-summary-card"><span>Scheduled</span><strong id="examiner-schedule-on-duty">0</strong></article>
+              <article class="examination-summary-card"><span>Relievers</span><strong id="examiner-schedule-relievers">0</strong></article>
+              <article class="examination-summary-card"><span>On leave</span><strong id="examiner-schedule-on-leave">0</strong></article>
+            </section>
+            <section class="panel examiner-schedule-board-panel">
+              <div class="examiner-schedule-toolbar">
+                <label class="field"><span>Schedule date</span><input id="examiner-schedule-date" type="date"></label>
+                <span id="examiner-schedule-source">Browser-local preview</span>
+              </div>
+              <div class="table-wrap">
+                <table id="examiner-schedule-board">
+                  <thead><tr><th scope="col">Shift schedule</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div class="examiner-schedule-print-signoff"><span>Approved by: ______________________________</span><span>Prepared by: ______________________________</span></div>
+            </section>
+            <section class="panel records-panel examiner-records-panel">
+              <div class="table-toolbar">
+                <div class="table-context"><strong id="examiner-schedule-record-count">0 assignments</strong><span>All saved schedules</span></div>
+                <label class="search-field"><span aria-hidden="true">⌕</span><input id="examiner-schedule-search" type="search" placeholder="Search examiner, shift, or area..." aria-label="Search examiner schedules"></label>
+              </div>
+              <div class="table-wrap">
+                <table id="examiner-schedule-records">
+                  <thead><tr><th scope="col">Date</th><th scope="col">Examiner</th><th scope="col">Shift</th><th scope="col">Assigned areas</th><th scope="col">Duty status</th><th scope="col">Actions</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+            <div class="sample-disclaimer"><span>i</span> Browser preview assignments are saved locally. Connect the Google Sheets backend to share the schedule with staff.</div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div id="monthly-stat-print" class="is-hidden"></div>
+    <div id="record-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-heading"><div><p class="eyebrow">SAMPLE WORKSPACE</p><h2 id="modal-title">Add a record</h2></div><button id="modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button></div>
+        <form id="record-form">
+          <label class="field"><span>Reference / control slip number</span><input name="reference" required placeholder="e.g. EX-2026-014"></label>
+          <label class="field"><span>Enterprise / company</span><input name="company" required placeholder="Company name"></label>
+          <label class="field"><span>Record date</span><input name="date" type="date" required></label>
+          <label class="field"><span>Status</span><select name="status"><option>In progress</option><option>Completed</option><option>Needs review</option></select></label>
+          <div class="modal-actions"><button class="button button-outline" id="modal-cancel" type="button">Cancel</button><button class="button button-primary" type="submit">Add sample record</button></div>
+        </form>
+        <p class="modal-note">This only updates the current preview session. It does not write to Google Sheets.</p>
+      </section>
+    </div>
+    <div id="user-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+        <div class="modal-heading"><div><p class="eyebrow">ADMINISTRATOR ACTION</p><h2 id="user-modal-title">Create user account</h2></div><button id="user-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button></div>
+        <form id="user-form">
+          <label class="field"><span>Full name</span><input name="name" required autocomplete="name" placeholder="User’s full name"></label>
+          <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="64" autocomplete="username"></label>
+          <label class="field"><span>Work email (optional)</span><input name="email" type="email" autocomplete="email" placeholder="name@organization.com"></label>
+          <label class="field"><span>Specific position</span><select name="position" required><option value="">Select a position</option><option value="Administrator">Administrator</option><option value="Division Manager A">Division Manager A</option><option value="Driver">Driver</option><option value="Enterprise Services Officer V">Enterprise Services Officer V</option><option value="Enterprise Services Officer III">Enterprise Services Officer III</option><option value="Document Examiner III">Document Examiner III</option><option value="Document Examiner II">Document Examiner II</option><option value="Document Examiner I">Document Examiner I</option><option value="Document Assistant">Document Assistant</option><option value="Examination Officer">Examination Officer</option><option value="Weighbridge Operator">Weighbridge Operator</option><option value="Records Officer">Records Officer</option><option value="Supervisor">Supervisor</option></select></label>
+          <label class="field"><span>Temporary password</span><input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="At least 12 characters"></label>
+          <div class="modal-actions"><button class="button button-outline" id="user-modal-cancel" type="button">Cancel</button><button class="button button-primary" id="user-save-button" type="submit">Create account</button></div>
+        </form>
+        <p class="modal-note" id="user-modal-note">Choose the user’s position and assign a unique username and temporary password.</p>
+      </section>
+    </div>
+    <div id="account-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal account-modal" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+        <div class="modal-heading"><div><p class="eyebrow">SIGNED-IN ACCOUNT</p><h2 id="account-modal-title">User Account</h2></div><button class="icon-button" type="button" data-close-account aria-label="Close dialog">×</button></div>
+        <dl class="account-details">
+          <div><dt>Full name</dt><dd id="account-name"></dd></div>
+          <div><dt>Username</dt><dd id="account-username"></dd></div>
+          <div><dt>Email</dt><dd id="account-email"></dd></div>
+          <div><dt>Position</dt><dd id="account-position"></dd></div>
+          <div><dt>Account status</dt><dd id="account-status"></dd></div>
+        </dl>
+        <p class="modal-note account-note">Preview accounts reset on reload, except for your signed-in identity in this tab. Passwords are not retained.</p>
+        <div class="modal-actions"><button class="button button-outline" type="button" data-close-account>Close</button><button class="button button-primary" id="account-edit-button" type="button">Update User Data</button></div>
+      </section>
+    </div>
+    <div id="profile-edit-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="profile-edit-title">
+        <div class="modal-heading"><div><p class="eyebrow">USER ACCOUNT</p><h2 id="profile-edit-title">Update User Data</h2></div><button class="icon-button" type="button" data-close-profile-edit aria-label="Close dialog">×</button></div>
+        <form id="profile-edit-form">
+          <label class="field"><span>Full name</span><input name="name" required autocomplete="name"></label>
+          <label class="field"><span>Email (optional)</span><input name="email" type="email" autocomplete="email"></label>
+          <label class="field modal-wide-field"><span>Position (assigned by administrator)</span><input name="position" readonly></label>
+          <div class="modal-actions"><button class="button button-outline" type="button" data-close-profile-edit>Cancel</button><button class="button button-primary" type="submit">Save changes</button></div>
+        </form>
+        <p class="modal-note profile-edit-note">Profile changes remain in this browser session only.</p>
+      </section>
+    </div>
+    <div id="password-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="password-modal-title">
+        <div class="modal-heading"><div><p class="eyebrow">USER ACCOUNT</p><h2 id="password-modal-title">Change Password</h2></div><button class="icon-button" type="button" data-close-password aria-label="Close dialog">×</button></div>
+        <form id="password-form">
+          <label class="field modal-wide-field"><span>Current password</span><input name="currentPassword" type="password" required maxlength="256" autocomplete="current-password"></label>
+          <label class="field"><span>New password</span><input name="newPassword" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+          <label class="field"><span>Confirm new password</span><input name="confirmPassword" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+          <div class="modal-actions"><button class="button button-outline" type="button" data-close-password>Cancel</button><button class="button button-primary" type="submit">Change password</button></div>
+        </form>
+        <p class="modal-note password-note">Passwords are stored in memory only in this demo and reset when the page reloads. Do not use a real password.</p>
+      </section>
+    </div>
+    <div id="weighbridge-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal weighbridge-modal" role="dialog" aria-modal="true" aria-labelledby="weighbridge-modal-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">WEIGHBRIDGE RECORD</p><h2 id="weighbridge-modal-title">Add weighbridge entry</h2></div>
+          <button id="weighbridge-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <form id="weighbridge-form">
+          <div class="weighbridge-fields" id="weighbridge-fields"></div>
+          <p class="modal-note weighbridge-note">Changes are saved in this browser only. They are not written to Google Sheets.</p>
+          <div class="modal-actions"><button class="button button-outline" id="weighbridge-modal-cancel" type="button">Cancel</button><button class="button button-primary" id="weighbridge-save" type="submit">Save entry</button></div>
+        </form>
+      </section>
+    </div>
+    <div id="weigh-slip-print-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal print-request-modal" role="dialog" aria-modal="true" aria-labelledby="weigh-slip-print-title">
+        <div class="modal-heading print-request-controls">
+          <div><p class="eyebrow">FED-FM-001 REV. 00</p><h2 id="weigh-slip-print-title">Weigh Slip</h2></div>
+          <div class="print-request-buttons">
+            <button class="button button-primary" id="weigh-slip-print-button" type="button">Print / Save as PDF</button>
+            <button id="weigh-slip-print-close" class="icon-button" type="button" aria-label="Close weigh slip view">×</button>
+          </div>
+        </div>
+        <div id="weigh-slip-print-fields" class="weigh-slip-print-fields"></div>
+        <p class="modal-note print-request-note">Two copies are provided. Gross weight and received-by signature are left blank for completion.</p>
+      </section>
+    </div>
+    <div id="accreditation-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal accreditation-modal" role="dialog" aria-modal="true" aria-labelledby="accreditation-modal-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">ADMINISTRATOR SETTINGS</p><h2 id="accreditation-modal-title">Company accreditation</h2></div>
+          <button id="accreditation-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <p class="modal-note accreditation-note">Assign each company as Accredited or Non-accredited. Unclassified companies stay separate in the summary. Settings are saved in this browser only.</p>
+        <form id="accreditation-form">
+          <div class="accreditation-list" id="accreditation-list"></div>
+          <div class="modal-actions"><button class="button button-outline" id="accreditation-modal-cancel" type="button">Cancel</button><button class="button button-primary" type="submit">Save classifications</button></div>
+        </form>
+      </section>
+    </div>
+    <div id="examination-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal examination-modal" role="dialog" aria-modal="true" aria-labelledby="examination-modal-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">FAB EXAMINATION RECORD</p><h2 id="examination-modal-title">Add examination record</h2></div>
+          <button id="examination-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <form id="examination-form">
+          <div class="examination-fields" id="examination-fields"></div>
+          <p class="modal-note examination-note">New records receive the next control number automatically. Editing changes only the selected permit row. Client email is not stored in the examination record.</p>
+          <div class="modal-actions"><button class="button button-outline" id="examination-modal-cancel" type="button">Cancel</button><button class="button button-primary" id="examination-save" type="submit">Save record</button></div>
+        </form>
+      </section>
+    </div>
+    <div id="print-request-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal print-request-modal" role="dialog" aria-modal="true" aria-labelledby="print-request-title">
+        <div class="modal-heading print-request-controls">
+          <div><p class="eyebrow">EAD-FM-008 REV. 02</p><h2 id="print-request-title">Examination Request</h2></div>
+          <div class="print-request-buttons">
+            <button class="button button-primary" id="print-request-button" type="button">Print / Save as PDF</button>
+            <button id="print-request-close" class="icon-button" type="button" aria-label="Close request view">×</button>
+          </div>
+        </div>
+        <div id="print-request-fields" class="print-request-fields"></div>
+        <p class="modal-note print-request-note">Use your browser’s print dialog to print this request or choose <strong>Save as PDF</strong>.</p>
+      </section>
+    </div>
+    <div id="manual-permit-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal manual-permit-modal" role="dialog" aria-modal="true" aria-labelledby="manual-permit-modal-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">MANUAL PERMIT STAFF RECORD</p><h2 id="manual-permit-modal-title">Add staff record</h2></div>
+          <button id="manual-permit-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <form id="manual-permit-staff-form">
+          <input name="recordId" type="hidden">
+          <div id="manual-permit-staff-fields" class="manual-permit-staff-fields"></div>
+          <p class="modal-note manual-permit-note">A control number is assigned automatically when the permit is issued or completed.</p>
+          <div class="modal-actions">
+            <button class="button button-outline" id="manual-permit-view" type="button">View printable form</button>
+            <button class="button button-outline" id="manual-permit-modal-cancel" type="button">Cancel</button>
+            <button class="button button-danger" id="manual-permit-reject" type="button" data-manual-permit-action-status="Rejected">Reject</button>
+            <button class="button button-outline" id="manual-permit-amend" type="button" data-manual-permit-action-status="Returned">Amend</button>
+            <button class="button button-outline" id="manual-permit-recommend" type="button" data-manual-permit-action-status="Recommended">Recommend</button>
+            <button class="button button-primary" id="manual-permit-approve" type="button" data-manual-permit-action-status="Approved">Approve</button>
+            <button class="button button-primary" id="manual-permit-save" type="submit">Save staff record</button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <div id="manual-permit-print-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal print-request-modal" role="dialog" aria-modal="true" aria-labelledby="manual-permit-print-title">
+        <div class="modal-heading print-request-controls">
+          <div><p class="eyebrow" id="manual-permit-print-reference"></p><h2 id="manual-permit-print-title">Manual permit</h2></div>
+          <div class="print-request-buttons">
+            <a class="button button-primary is-hidden" id="manual-permit-pdf-open" target="_blank" rel="noopener noreferrer">View PDF</a>
+            <button class="button button-primary" id="manual-permit-print-button" type="button" disabled>Download PDF</button>
+            <button id="manual-permit-print-close" class="icon-button" type="button" aria-label="Close printable form">×</button>
+          </div>
+        </div>
+        <div id="manual-permit-print-attachments" class="manual-permit-attachments"></div>
+        <div id="manual-permit-print-fields" class="manual-permit-print-fields"></div>
+        <p class="modal-note print-request-note"><span id="manual-permit-print-note">This printable layout is based on the original form. It includes current review edits, which are not saved until you save the record. Blank fields may be completed on paper.</span> <a id="manual-permit-original" target="_blank" rel="noopener noreferrer">Open the original blank form</a>.</p>
+      </section>
+    </div>
+    <div id="examiner-schedule-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal examiner-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="examiner-schedule-modal-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">EXAMINER DUTY ASSIGNMENT</p><h2 id="examiner-schedule-modal-title">Add schedule assignment</h2></div>
+          <button id="examiner-schedule-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <form id="examiner-schedule-form">
+          <input name="recordId" type="hidden">
+          <label class="field"><span>Employee name</span><select name="employeeName" required><option value="">Select examiner</option></select></label>
+          <label class="field"><span>Shift date</span><input name="shiftDate" type="date" required></label>
+          <label class="field modal-wide-field"><span>Shift schedule</span><select name="shiftSchedule" required><option value="">Select shift</option></select></label>
+          <fieldset class="examiner-area-options">
+            <legend>Assigned area <span aria-hidden="true">*</span></legend>
+            <div id="examiner-schedule-areas" class="examiner-area-grid"></div>
+          </fieldset>
+          <label class="field modal-wide-field"><span>Duty status</span><select name="dutyStatus" required><option value="">Select duty status</option></select></label>
+          <div class="modal-actions"><button class="button button-outline" id="examiner-schedule-cancel" type="button">Cancel</button><button class="button button-primary" id="examiner-schedule-save" type="submit">Save assignment</button></div>
+        </form>
+      </section>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

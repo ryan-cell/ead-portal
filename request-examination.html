@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <meta name="description" content="Complete the EAD client examination request form.">
+    <title>Request an Examination | EAD</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="request-examination.css">
+    <script src="theme-toggle.js" defer></script>
+    <script src="data/fab-examination-data.js" defer></script>
+    <script src="examination-config.js" defer></script>
+    <script src="google-sheets-config.js" defer></script>
+    <script src="google-sheets-api.js" defer></script>
+    <script src="form-uppercase.js" defer></script>
+    <script src="request-examination.js" defer></script>
+  </head>
+  <body>
+    <main class="request-page">
+      <header class="request-header">
+        <a class="brand" href="index.html" aria-label="EAD Portal home">
+          <span class="brand-mark" aria-hidden="true">E</span>
+          <span>EAD <b>Portal</b></span>
+        </a>
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <svg class="theme-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg class="theme-icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <span class="public-label"><span></span> Client request form</span>
+      </header>
+
+      <section class="request-card" aria-labelledby="form-title">
+        <div class="form-heading">
+          <div class="form-icon" aria-hidden="true">▤</div>
+          <div>
+            <p class="eyebrow">AUTHORITY OF THE FREEPORT AREA OF BATAAN</p>
+            <h1 id="form-title">Examination Request Form</h1>
+            <p class="intro">Complete the client and examination details below. A control number is assigned when you submit, and a confirmation is emailed to you.</p>
+          </div>
+        </div>
+
+        <div class="form-notice" id="request-form-notice"><span aria-hidden="true">i</span> This is a demonstration form only. It does not send or save requests. Do not enter sensitive information; contact EAD directly to file an official request.</div>
+
+        <form id="public-examination-form" class="public-examination-form">
+          <div class="request-fields" id="request-fields"></div>
+          <button class="submit-request" type="submit">Submit examination request</button>
+          <p id="request-confirmation" class="request-confirmation" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <footer class="request-footer">EAD Portal <span>·</span> Client examination request</footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <meta name="referrer" content="no-referrer">
+    <meta name="description" content="Submit a manual permit application to the EAD.">
+    <title>Manual Permit Application | EAD</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="request-examination.css">
+    <link rel="stylesheet" href="manual-permit.css">
+    <script src="theme-toggle.js" defer></script>
+    <script src="manual-permit-config.js" defer></script>
+    <script src="google-sheets-config.js" defer></script>
+    <script src="google-sheets-api.js" defer></script>
+    <script src="form-uppercase.js" defer></script>
+    <script src="manual-permit.js" defer></script>
+  </head>
+  <body>
+    <main class="request-page">
+      <header class="request-header">
+        <a class="brand" href="index.html" aria-label="EAD Portal home">
+          <span class="brand-mark" aria-hidden="true">E</span>
+          <span>EAD <b>Portal</b></span>
+        </a>
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <svg class="theme-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg class="theme-icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <span class="public-label"><span></span> Client permit application</span>
+      </header>
+
+      <section class="request-card" aria-labelledby="form-title">
+        <div class="form-heading">
+          <div class="form-icon" aria-hidden="true">▤</div>
+          <div>
+            <p class="eyebrow">AUTHORITY OF THE FREEPORT AREA OF BATAAN</p>
+            <h1 id="form-title">Manual Permit Application</h1>
+            <p class="intro">Submit the application details for EAD staff review. Add a commodity item for each description, quantity, and unit of measure. Multiple items are stored in the same permit record as semicolon-separated values. A control number is assigned when staff issues or completes the permit. PBI and PBO are available to Enterprise applicants only.</p>
+          </div>
+        </div>
+        <div class="form-notice" id="manual-permit-notice"><span aria-hidden="true">i</span> Client applications are queued for EAD staff review and do not receive a permit number until staff process them.</div>
+        <form id="manual-permit-client-form" class="public-examination-form">
+          <div class="request-fields" id="manual-permit-client-fields"></div>
+          <section class="manual-permit-documents" aria-labelledby="manual-permit-documents-heading">
+            <h2 id="manual-permit-documents-heading">Documents</h2>
+            <label class="request-field"><span>Document reference number<span class="required-marker" aria-hidden="true">*</span></span><input name="documentReferenceNumber" type="text" required autocomplete="off"></label>
+            <div id="manual-permit-correction-attachments" hidden>
+              <p id="manual-permit-existing-attachments"></p>
+              <label><input id="manual-permit-replace-attachments" type="checkbox"> Replace all existing attachments</label>
+            </div>
+            <div class="manual-permit-attachment-field">
+              <div class="manual-permit-commodity-heading">
+                <strong>Application attachments</strong>
+                <button class="button button-outline" id="add-manual-permit-attachment" type="button">＋ Add attachment</button>
+              </div>
+              <p id="manual-permit-photos-help">Add 1–5 JPEG or PNG photos, up to 2 MB combined. Choose a document type for each photo.</p>
+              <div id="manual-permit-attachment-list" class="manual-permit-commodity-list"></div>
+            </div>
+          </section>
+          <button class="submit-request" type="submit">Submit permit application</button>
+          <p id="manual-permit-confirmation" class="request-confirmation" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <footer class="request-footer">EAD Portal <span>·</span> Manual permit monitoring</footer>
+    </main>
+  </body>
+</html>

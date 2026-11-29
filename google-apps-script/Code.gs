@@ -1,0 +1,1835 @@
+const PORTAL_CONFIG = {
+  examinationSpreadsheetId: "1ztpFt4sF9evjmM_d3s5IpRVDKnRg_kUcFTJQhIuHWxQ",
+  examinationSheetId: 740496544,
+  weighbridgeSpreadsheetId: "1Db9p7qFapfaharScw2vG7ZlPRwqAtUFWxJxgxVfwt90",
+  weighbridgeSheetId: 470700951,
+  examinationColumns: 34,
+  weighbridgeColumns: 20,
+  sessionSeconds: 21600,
+  passwordIterations: 10000
+};
+
+const PORTAL_TABS = {
+  users: "Portal Users",
+  requests: "Public Requests",
+  accreditation: "Company Accreditation",
+  manualPermits: "Manual Permit Monitoring",
+  examinerSchedules: "Examiner Area Assignment",
+  monthlyStatistics: "Monthly Statistical Reports",
+  clientFaqs: "Client FAQ"
+};
+
+const USER_HEADERS = [
+  "User ID", "Username", "Name", "Email", "Position", "Status",
+  "Created At", "Password Salt", "Password Hash"
+];
+const ACCREDITATION_HEADERS = ["Company", "Classification"];
+const REQUEST_HEADERS = ["Submitted At", "Client Email", "Form Data"];
+const EXAMINATION_CLEARER_POSITIONS = ["Document Examiner I", "Document Examiner II", "Document Examiner III"];
+const WEIGHBRIDGE_ACCREDITATION_HEADER = "Portal Weigh Slip Accreditation";
+const WEIGHBRIDGE_STAFF_POSITIONS = {
+  column18: ["Document Assistant", "Document Examiner I", "Document Examiner II", "Document Examiner III"],
+  column19: ["Document Examiner II", "Document Examiner III", "Enterprise Services Officer III", "Enterprise Services Officer IV", "Enterprise Services Officer V"]
+};
+const MANUAL_PERMIT_RECORD_FIELDS = [
+  "status", "submittedAt", "clientName", "clientEmail", "clientPhone",
+  "permitType", "scope", "applicationDate", "controlNumber", "enterprise",
+  "commodityDescription", "supplierOrConsignee", "documentReferenceNumber",
+  "quantity", "unitOfMeasure", "pesoValue", "dollarValue", "encoder",
+  "approver", "remarks", "timeIn", "timeOut", "attachmentIds", "attachmentTypes",
+  "purpose", "purposeOther", "recommendedDate", "approvedDate", "validUntil", "recommendedBy",
+  "officialNameAndSignature", "partyAddress", "containerTruckCount", "bringClassification",
+  "bringPurposes", "bringPurposeOther", "ttcbwPboNumber", "ttncbwPboNumber",
+  "itemDollarValues", "itemPesoValues"
+];
+const MANUAL_PERMIT_HEADERS = [
+  "Record ID", "Status", "Submitted At", "Client Name", "Client Email",
+  "Client Phone", "Permit Type", "Applicant Type", "Application Date",
+  "EAD Control Number", "Enterprise", "Commodity Description",
+  "Supplier / Shipper / Consignee", "Document Reference Number", "Quantity",
+  "Unit of Measure", "Peso Value", "Dollar Value", "Reviewed By", "Approved By",
+  "Remarks", "Time In", "Time Out", "Attachment File IDs", "Attachment Types",
+  "Purpose", "Other Purpose", "Date Recommended", "Date Approved", "Date Valid Until", "Recommended By",
+  "Authorised Official Name and Signature", "Supplier / Consignee Address", "Number of Containers / Trucks",
+  "Bring Permit Classification", "Bring Permit Purposes", "Other Bring Permit Purpose",
+  "TTCBW Return PBO Number", "TTNCBW Return PBO Number", "Item Dollar Values", "Item Peso Values"
+];
+const MANUAL_PERMIT_TYPES = ["PBI", "PBO", "ENGP", "EXGP", "Transfer Notification"];
+const MANUAL_PERMIT_PURPOSES = {
+  "Transfer Notification": ["Intrazone Sale", "Intrazone Transfer", "Warehousing", "Sub-contracting", "Other"],
+  ENGP: ["Borrowed", "Trading", "Consumption", "Whole Sale", "Other"],
+  EXGP: ["Return", "Borrowed", "Trading", "Consumption", "Whole Sale", "Other"]
+};
+const MANUAL_PERMIT_BRING_CLASSIFICATIONS = [
+  "Foreign: Exempt from duties and taxes", "Foreign: Taxes/Duties Paid",
+  "Domestic: VAT Exempt / VAT zero rated", "Domestic: Taxes/Duties Paid"
+];
+const MANUAL_PERMIT_BRING_PURPOSES = {
+  PBI: ["Retail", "Wholesale", "Both", "Raw materials for manufacturing", "Office equipment", "Production equipment", "For consumption", "For subsequent export", "Sub-con", "Return from TTCBW under PBO number", "Return from TTNCBW under PBO number", "Others"],
+  PBO: ["Local sales", "Constructive export", "Scrap waste", "Hazardous", "Non-hazardous", "Return to source", "Sub-con completed", "Defective items", "Return equipment", "Temporary transfer to CBW", "Temporary transfer to non-CBW", "Others"]
+};
+const MANUAL_PERMIT_ATTACHMENT_TYPES = [
+  "Original Receipt", "Delivery Receipt", "Sales Invoice", "Contract Agreement",
+  "Certificate of Ownership", "Purchase Order", "Company Gate Pass",
+  "Letter of Authority (if applicable)", "Previous Approved Transfer Notification"
+];
+const MANUAL_PERMIT_SCOPES = ["Enterprise", "Business"];
+const MANUAL_PERMIT_SCOPES_BY_TYPE = {
+  PBI: ["Enterprise"],
+  PBO: ["Enterprise"],
+  ENGP: ["Enterprise", "Business"],
+  EXGP: ["Enterprise", "Business"],
+  "Transfer Notification": ["Enterprise", "Business"]
+};
+const MANUAL_PERMIT_STATUSES = ["Pending Staff Review", "Returned", "Rejected", "Recommended", "Approved", "Issued", "Completed"];
+const EXAMINER_SCHEDULE_FIELDS = [
+  "createdAt", "employeeName", "shiftDate", "shiftSchedule", "dutyStatus", "assignedAreas"
+];
+const EXAMINER_SCHEDULE_HEADERS = [
+  "Record ID", "Created At", "Employee Name", "Shift Date", "Shift Schedule",
+  "Duty Status", "Assigned Areas"
+];
+const EXAMINER_SCHEDULE_EMPLOYEES = [
+  "Louis Anthony Yarra", "Jonathan Gilbert Laylo", "Arben Cauilan",
+  "Patrizia Beatrice Dela Rosa", "Reprym Lloyd Mendoza", "Joward Sayaboc",
+  "Mark Anthony Khederian", "Rachelle Sacdalan", "Ryan John Mendoza", "Aldrei Carlos"
+];
+const EXAMINER_SCHEDULE_SHIFTS = [
+  "08:00 AM - 05:00 PM (Day Shift)",
+  "08:00 AM - 08:00 PM (Day Shift)",
+  "02:00 PM - 11:00 PM (Mid Shift)",
+  "08:00 PM - 08:00 AM (Night Shift)",
+  "11:00 PM - 08:00 AM (Night Shift)"
+];
+const EXAMINER_SCHEDULE_STATUSES = ["Scheduled", "On Leave", "Reliever"];
+const EXAMINER_SCHEDULE_AREAS = [
+  "DEA - IMPEX", "DEA - LOCAL/TRANSFER", "PHASE 1", "PHASE 2/3/4", "FAB EXPANSION AREA"
+];
+const MONTHLY_STAT_HEADERS = ["Month", "Report JSON", "Revision", "Updated At", "Updated By"];
+const CLIENT_FAQ_HEADERS = ["FAQ ID", "FAQ JSON", "Revision", "Updated At", "Updated By"];
+const CLIENT_FAQ_CATEGORIES = ["services", "policies", "updates"];
+const MONTHLY_STAT_CATEGORIES = ["Import", "Export", "Constructive import", "Constructive export", "Trucks"];
+const RECORD_ID_HEADER = "Portal Record ID";
+
+function doGet() {
+  return HtmlService.createHtmlOutput("EAD Sheets backend is ready. Send requests from the portal.");
+}
+
+function doPost(event) {
+  let request = {};
+  try {
+    request = JSON.parse(event.parameter.payload || "{}");
+    const result = dispatchPortalRequest_(request);
+    return portalResponse_(request.requestId, { ok: true, data: result });
+  } catch (error) {
+    return portalResponse_(request.requestId, {
+      ok: false,
+      error: error instanceof Error ? error.message : "The request could not be completed."
+    });
+  }
+}
+
+function portalResponse_(requestId, response) {
+  const message = JSON.stringify({ requestId: requestId || "", response })
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
+  return HtmlService.createHtmlOutput(
+    `<script>parent.postMessage(${message}, "*");</script>`
+  ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function dispatchPortalRequest_(request) {
+  const action = String(request.action || "");
+  if (action === "login") return login_(request);
+  if (action === "submitRequest") return submitPublicRequest_(request);
+  if (action === "submitManualPermitRequest") return submitManualPermitRequest_(request);
+  if (action === "getManualPermitCorrection") return getManualPermitCorrection_(request);
+  if (action === "submitManualPermitCorrection") return submitManualPermitCorrection_(request);
+  if (action === "getPublicExaminerSchedule") return getPublicExaminerSchedule_(request);
+  if (action === "getPublicFaqs") return getPublicFaqs_();
+
+  const user = requireSession_(request.token);
+  if (action === "getData") return getPortalData_(user);
+  if (action === "getMonthlyStatReport") return getMonthlyStatReport_(request);
+  if (action === "saveMonthlyStatReport") return saveMonthlyStatReport_(request, user);
+  if (action === "saveExaminerSchedule") return saveExaminerSchedule_(request);
+  if (action === "deleteExaminerSchedule") return deleteExaminerSchedule_(request);
+  if (action === "saveClientFaq") return saveClientFaq_(request, user);
+  if (action === "deleteClientFaq") return deleteClientFaq_(request);
+  if (action === "saveManualPermit") return saveManualPermit_(request);
+  if (action === "deleteManualPermit") return deleteManualPermit_(request);
+  if (action === "syncRecords") return syncRecords_(user, request);
+  if (action === "setExaminationClearer") return setExaminationClearer_(request);
+  if (action === "saveRecord") return saveRecord_(user, request);
+  if (action === "deleteRecord") return deleteRecord_(user, request);
+  if (action === "saveAccreditations") return saveAccreditations_(user, request);
+  if (action === "listUsers") return listUsers_(user);
+  if (action === "saveUser") return saveUser_(user, request);
+  if (action === "updateProfile") return updateProfile_(user, request);
+  if (action === "changePassword") return changePassword_(user, request);
+  if (action === "logout") {
+    CacheService.getScriptCache().remove(`session:${request.token}`);
+    return { signedOut: true };
+  }
+  throw new Error("Unsupported portal action.");
+}
+
+function setupPortal() {
+  const properties = PropertiesService.getScriptProperties();
+  const username = String(properties.getProperty("BOOTSTRAP_ADMIN_USERNAME") || "").trim();
+  const password = String(properties.getProperty("BOOTSTRAP_ADMIN_PASSWORD") || "");
+  const examinationSheet = getDataSheet_("examination");
+  const weighbridgeSheet = getDataSheet_("weighbridge");
+  ensureRecordIdColumn_(examinationSheet, PORTAL_CONFIG.examinationColumns);
+  ensureRecordIdColumn_(weighbridgeSheet, PORTAL_CONFIG.weighbridgeColumns);
+  const examinationSpreadsheet = SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId);
+  const userSheet = ensureTab_(examinationSpreadsheet, PORTAL_TABS.users, USER_HEADERS);
+  ensureTab_(examinationSpreadsheet, PORTAL_TABS.requests, REQUEST_HEADERS);
+  ensureTab_(examinationSpreadsheet, PORTAL_TABS.accreditation, ACCREDITATION_HEADERS);
+  getManualPermitSheet_();
+  ensureTab_(examinationSpreadsheet, PORTAL_TABS.examinerSchedules, EXAMINER_SCHEDULE_HEADERS);
+  ensureTab_(examinationSpreadsheet, PORTAL_TABS.monthlyStatistics, MONTHLY_STAT_HEADERS);
+  ensureTab_(examinationSpreadsheet, PORTAL_TABS.clientFaqs, CLIENT_FAQ_HEADERS);
+  if (!properties.getProperty("PASSWORD_PEPPER")) {
+    if (userSheet.getLastRow() > 1) {
+      throw new Error("Portal users already exist but PASSWORD_PEPPER is missing. Do not reset it; contact the script administrator.");
+    }
+    properties.setProperty("PASSWORD_PEPPER", Utilities.getUuid() + Utilities.getUuid());
+  }
+
+  const hasActiveAdministrator = userSheet.getLastRow() > 1 &&
+    userSheet.getRange(2, 1, userSheet.getLastRow() - 1, USER_HEADERS.length).getValues()
+      .some((row) => String(row[4]).toLowerCase() === "administrator" && row[5] === "Active");
+  if (!hasActiveAdministrator) {
+    if (!isValidUsername_(username) || password.length < 12 || password.length > 256) {
+      throw new Error("Set a 3–64 character BOOTSTRAP_ADMIN_USERNAME and a 12–256 character BOOTSTRAP_ADMIN_PASSWORD in Script Properties first.");
+    }
+    if (findUserByUsername_(username.toLowerCase())) {
+      throw new Error("The bootstrap username already exists.");
+    }
+    const salt = Utilities.getUuid().replace(/-/g, "");
+    userSheet.appendRow([
+      Utilities.getUuid(), username, "Portal Administrator", "", "Administrator",
+      "Active", new Date(), salt, hashPassword_(password, salt)
+    ]);
+  }
+  seedPendingUsers_(userSheet);
+
+  properties.deleteProperty("BOOTSTRAP_ADMIN_PASSWORD");
+  return "Portal tabs and sheet record IDs are ready. Remove the bootstrap username property after confirming sign-in.";
+}
+
+function authorizeRequestEmails() {
+  const remainingRecipients = MailApp.getRemainingDailyQuota();
+  Logger.log(`Request email authorization confirmed. Remaining recipient quota: ${remainingRecipients}`);
+}
+
+function authorizeManualPermitAttachments() {
+  Logger.log(`Manual permit attachment folder: ${getManualPermitAttachmentFolder_().getName()}`);
+}
+
+function seedPendingUsers_(sheet) {
+  const staff = [
+    ["Francis Anthony B. Emata", "Division Manager A"],
+    ["Ariston P. Merino", "Driver"],
+    ["Menandro L. Salazar", "Enterprise Services Officer V"],
+    ["Patrizia Beatrice R. Dela Rosa", "Document Examiner III"],
+    ["Rachelle A. Sacdalan", "Document Examiner II"],
+    ["Aldrei F. Carlos", "Document Examiner I"],
+    ["Melissa N. Ramos", "Document Assistant"],
+    ["Rocky R. Roldan", "Document Assistant"],
+    ["Mark Ryan L. Bermejo", "Document Assistant"],
+    ["Arben R. Cauilan", "Document Examiner III"],
+    ["Joward E. Sayaboc", "Enterprise Services Officer III"],
+    ["Mark Anthony A. Khederian", "Document Examiner II"],
+    ["Louis Anthony R. Yarra", "Document Examiner III"],
+    ["Ryan John G. Mendoza", "Document Examiner II"],
+    ["Jonathan G. Laylo", "Document Examiner III"],
+    ["Reprym Lloyd Mendoza", "Document Examiner III"]
+  ];
+  const existingNames = new Set(
+    sheet.getLastRow() > 1
+      ? sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).getDisplayValues().flat()
+      : []
+  );
+  const rows = staff.filter(([name]) => !existingNames.has(name)).map(([name, position]) => [
+    Utilities.getUuid(), "", name, "", position, "Pending setup", "", "", ""
+  ]);
+  if (rows.length) sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, USER_HEADERS.length).setValues(rows);
+}
+
+function ensureTab_(spreadsheet, name, headers, legacyHeaderAliases = {}) {
+  let sheet = spreadsheet.getSheetByName(name);
+  if (!sheet) sheet = spreadsheet.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  } else {
+    const actualHeaders = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+    if (headers.some((header, index) =>
+      actualHeaders[index] !== header && !(legacyHeaderAliases[index] || []).includes(actualHeaders[index]))) {
+      throw new Error(`The "${name}" tab already exists with an unexpected header row.`);
+    }
+    headers.forEach((header, index) => {
+      if (actualHeaders[index] !== header) sheet.getRange(1, index + 1).setValue(header);
+    });
+  }
+  return sheet;
+}
+
+function getDataSheet_(type) {
+  const isExamination = type === "examination";
+  const spreadsheetId = isExamination
+    ? PORTAL_CONFIG.examinationSpreadsheetId
+    : PORTAL_CONFIG.weighbridgeSpreadsheetId;
+  const sheetId = isExamination
+    ? PORTAL_CONFIG.examinationSheetId
+    : PORTAL_CONFIG.weighbridgeSheetId;
+  const sheet = SpreadsheetApp.openById(spreadsheetId).getSheets()
+    .find((candidate) => candidate.getSheetId() === sheetId);
+  if (!sheet) throw new Error(`The configured ${type} worksheet was not found or is inaccessible.`);
+  return sheet;
+}
+
+function ensureRecordIdColumn_(sheet, dataColumns) {
+  const existingHeaders = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), dataColumns)).getDisplayValues()[0];
+  let idColumn = existingHeaders.indexOf(RECORD_ID_HEADER) + 1;
+  if (!idColumn) {
+    idColumn = Math.max(sheet.getLastColumn(), dataColumns) + 1;
+    sheet.getRange(1, idColumn).setValue(RECORD_ID_HEADER);
+    sheet.hideColumns(idColumn);
+  }
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return idColumn;
+  const idRange = sheet.getRange(2, idColumn, lastRow - 1, 1);
+  const ids = idRange.getDisplayValues();
+  const data = sheet.getRange(2, 1, lastRow - 1, dataColumns).getDisplayValues();
+  let changed = false;
+  ids.forEach((row, index) => {
+    if (!row[0] && data[index].some((value) => value !== "")) {
+      row[0] = Utilities.getUuid();
+      changed = true;
+    }
+  });
+  if (changed) idRange.setValues(ids);
+  return idColumn;
+}
+
+function weighbridgeAccreditationColumn_(sheet, create) {
+  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), PORTAL_CONFIG.weighbridgeColumns)).getDisplayValues()[0];
+  const index = headers.indexOf(WEIGHBRIDGE_ACCREDITATION_HEADER);
+  if (index !== -1 && headers.lastIndexOf(WEIGHBRIDGE_ACCREDITATION_HEADER) !== index) {
+    throw new Error("Duplicate weigh slip accreditation columns. Contact the administrator.");
+  }
+  if (index !== -1 && index < PORTAL_CONFIG.weighbridgeColumns) {
+    throw new Error("The weigh slip accreditation column overlaps source data. Contact the administrator.");
+  }
+  if (index !== -1) return index + 1;
+  if (!create) return 0;
+  const column = Math.max(sheet.getLastColumn(), PORTAL_CONFIG.weighbridgeColumns) + 1;
+  if (column > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), column - sheet.getMaxColumns());
+  sheet.getRange(1, column).setValue(WEIGHBRIDGE_ACCREDITATION_HEADER);
+  return column;
+}
+
+function readRecords_(type) {
+  const isExamination = type === "examination";
+  const columns = isExamination ? PORTAL_CONFIG.examinationColumns : PORTAL_CONFIG.weighbridgeColumns;
+  const sheet = getDataSheet_(type);
+  const idColumn = ensureRecordIdColumn_(sheet, columns);
+  const lastRow = sheet.getLastRow();
+  const headers = sheet.getRange(1, 1, 1, columns).getDisplayValues()[0];
+  const accreditationColumn = isExamination ? 0 : weighbridgeAccreditationColumn_(sheet, false);
+  if (lastRow < 2) return isExamination ? { headers, records: [] } : { headers, records: [], accreditationSupported: true };
+  const values = sheet.getRange(2, 1, lastRow - 1, columns).getDisplayValues();
+  const ids = sheet.getRange(2, idColumn, lastRow - 1, 1).getDisplayValues();
+  const accreditations = accreditationColumn ? sheet.getRange(2, accreditationColumn, lastRow - 1, 1).getDisplayValues() : [];
+  const records = values.map((row, rowIndex) => {
+    if (!ids[rowIndex][0]) return null;
+    const record = { recordId: ids[rowIndex][0] };
+    row.forEach((value, index) => {
+      record[`column${index}`] = value;
+    });
+    if (!isExamination) {
+      record.accreditation = accreditationColumn ? accreditations[rowIndex][0] : "";
+      if (!["", "Unclassified", "Accredited", "Non-accredited"].includes(record.accreditation)) {
+        throw new Error("A weigh slip has an invalid accreditation classification. Contact the administrator.");
+      }
+    }
+    return record;
+  }).filter(Boolean);
+  return isExamination ? { headers, records } : { headers, records, accreditationSupported: true };
+}
+
+function getPortalData_(user) {
+  const examination = readRecords_("examination");
+  const weighbridge = readRecords_("weighbridge");
+  const accreditationSheet = ensureTab_(
+    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.accreditation,
+    ACCREDITATION_HEADERS
+  );
+  const accreditations = {};
+  if (accreditationSheet.getLastRow() > 1) {
+    accreditationSheet.getRange(2, 1, accreditationSheet.getLastRow() - 1, 2).getDisplayValues()
+      .forEach(([company, classification]) => {
+        if (company && ["Accredited", "Non-accredited"].includes(classification)) {
+          accreditations[company] = classification;
+        }
+      });
+  }
+  return {
+    examination,
+    weighbridge,
+    examinerSchedules: readExaminerSchedules_(),
+    manualPermits: readManualPermitRecords_(),
+    manualPermitStaff: listManualPermitStaff_(),
+    accreditations,
+    currentUser: safeUser_(user),
+    users: user.position.toLowerCase() === "administrator" ? listUsers_(user) : []
+  };
+}
+
+function validStatMonth_(month) {
+  return /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month);
+}
+
+function normalizeMonthlyStatReport_(source) {
+  if (!source || typeof source !== "object" || !validStatMonth_(String(source.month || "")) ||
+      !Array.isArray(source.categories) || source.categories.length !== MONTHLY_STAT_CATEGORIES.length) {
+    throw new Error("Choose a valid month and provide all five report categories.");
+  }
+  let hasValue = false;
+  const categories = MONTHLY_STAT_CATEGORIES.map((category) => {
+    const matches = source.categories.filter((entry) => entry && entry.category === category);
+    if (matches.length !== 1) throw new Error(`The ${category} category is missing or duplicated.`);
+    const entry = matches[0];
+    function numeric(value, whole, label) {
+      if (typeof value !== "string") throw new Error(`${category}: ${label} must be a number or blank.`);
+      const text = value.trim();
+      if (text && !(whole ? /^\d{1,15}$/ : /^\d{1,15}(\.\d{1,6})?$/).test(text)) {
+        throw new Error(`${category}: ${label} must be non-negative with at most 15 whole digits${whole ? "" : " and 6 decimal places"}.`);
+      }
+      if (text) hasValue = true;
+      return text;
+    }
+    const transactions = numeric(entry.transactions, true, category === "Trucks" ? "truck count" : "transactions");
+    const usd = numeric(entry.usd, false, "USD value");
+    const php = numeric(entry.php, false, "PHP value");
+    if (!Array.isArray(entry.quantities) || entry.quantities.length > 50) {
+      throw new Error(`${category}: provide no more than 50 quantity units.`);
+    }
+    const units = new Set();
+    const quantities = entry.quantities.map((quantity) => {
+      if (!quantity || typeof quantity.unit !== "string") throw new Error(`${category}: each quantity needs a unit.`);
+      const unit = quantity.unit.trim();
+      if (!unit || unit.length > 100 || /[\u0000-\u001f]/.test(unit) || units.has(unit.toUpperCase())) {
+        throw new Error(`${category}: quantity units must be unique, nonempty, and at most 100 characters.`);
+      }
+      units.add(unit.toUpperCase());
+      const amount = numeric(quantity.amount, false, `quantity for ${unit}`);
+      if (!amount) throw new Error(`${category}: enter a quantity for ${unit}.`);
+      return { unit, amount };
+    });
+    if (category === "Trucks" && (usd || php || quantities.length)) {
+      throw new Error("Trucks accepts a count only.");
+    }
+    return { category, transactions, usd, php, quantities };
+  });
+  if (!hasValue) throw new Error("Enter at least one count, value, or quantity before saving.");
+  return { month: source.month, categories };
+}
+
+function monthlyStatSheet_() {
+  return ensureTab_(SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.monthlyStatistics, MONTHLY_STAT_HEADERS);
+}
+
+function monthlyStatRow_(sheet, month) {
+  if (sheet.getLastRow() < 2) return null;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, MONTHLY_STAT_HEADERS.length).getDisplayValues();
+  const matches = rows.map((row, index) => ({ row, number: index + 2 })).filter((item) => item.row[0] === month);
+  if (matches.length > 1) throw new Error(`Multiple monthly reports exist for ${month}. Ask an administrator to resolve the duplicate sheet rows.`);
+  return matches[0] || null;
+}
+
+function readMonthlyStatRow_(item, month) {
+  if (!item) return { report: null, revision: "", updatedAt: "", updatedBy: "" };
+  if (!item.row[2]) throw new Error(`The saved report for ${month} has no revision. Ask an administrator to check the sheet.`);
+  let parsed;
+  try {
+    parsed = JSON.parse(item.row[1]);
+  } catch (error) {
+    throw new Error(`The saved report for ${month} contains invalid data. Ask an administrator to check the sheet.`);
+  }
+  const report = normalizeMonthlyStatReport_(parsed);
+  if (report.month !== month) throw new Error(`The saved report for ${month} has a mismatched month.`);
+  return { report, revision: item.row[2], updatedAt: item.row[3], updatedBy: item.row[4] };
+}
+
+function getMonthlyStatReport_(request) {
+  const month = String(request.month || "");
+  if (!validStatMonth_(month)) throw new Error("Choose a valid report month.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another monthly report is being updated. Please retry.");
+  try {
+    return readMonthlyStatRow_(monthlyStatRow_(monthlyStatSheet_(), month), month);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveMonthlyStatReport_(request, user) {
+  const report = normalizeMonthlyStatReport_(request.report);
+  if (typeof request.revision !== "string") throw new Error("Reload the monthly report before saving.");
+  const json = JSON.stringify(report);
+  if (json.length > 45000) throw new Error("The monthly report is too large to save.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another monthly report is being updated. Please retry.");
+  try {
+    const sheet = monthlyStatSheet_();
+    const item = monthlyStatRow_(sheet, report.month);
+    const existing = readMonthlyStatRow_(item, report.month);
+    if (existing.revision !== request.revision) {
+      throw new Error("This month was changed by another user. Your edits have not been saved; reload the report before trying again.");
+    }
+    const revision = Utilities.getUuid();
+    const updatedAt = new Date().toISOString();
+    const updatedBy = String(user.name || user.username || "").trim();
+    const row = item ? item.number : Math.max(sheet.getLastRow() + 1, 2);
+    sheet.getRange(row, 1, 1, MONTHLY_STAT_HEADERS.length).setNumberFormat("@").setValues([[
+      report.month, json, revision, updatedAt, safeSheetText_(updatedBy)
+    ]]);
+    SpreadsheetApp.flush();
+    return { report, revision, updatedAt, updatedBy };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getExaminerScheduleSheet_() {
+  return ensureTab_(
+    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.examinerSchedules,
+    EXAMINER_SCHEDULE_HEADERS
+  );
+}
+
+function readExaminerSchedules_() {
+  const sheet = getExaminerScheduleSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { records: [] };
+  const records = sheet.getRange(2, 1, lastRow - 1, EXAMINER_SCHEDULE_HEADERS.length)
+    .getDisplayValues().map((row) => {
+      if (!row[0]) return null;
+      return {
+        recordId: row[0],
+        createdAt: row[1],
+        employeeName: row[2],
+        shiftDate: row[3],
+        shiftSchedule: row[4],
+        dutyStatus: row[5],
+        assignedAreas: row[6] ? row[6].split(", ").filter(Boolean) : []
+      };
+    }).filter(Boolean);
+  return { records };
+}
+
+function getPublicExaminerSchedule_(request) {
+  const shiftDate = String(request.shiftDate || "").trim();
+  const date = new Date(`${shiftDate}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate) ||
+      Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== shiftDate) {
+    throw new Error("Choose a valid date to view the examiner schedule.");
+  }
+  const records = readExaminerSchedules_().records
+    .filter((record) => record.shiftDate === shiftDate &&
+      ["Scheduled", "Reliever"].includes(record.dutyStatus))
+    .map(({ employeeName, shiftDate: date, shiftSchedule, dutyStatus, assignedAreas }) => ({
+      employeeName,
+      shiftDate: date,
+      shiftSchedule,
+      dutyStatus,
+      assignedAreas
+    }));
+  return { shiftDate, records };
+}
+
+function normalizeExaminerSchedule_(source) {
+  const areas = Array.isArray(source.assignedAreas)
+    ? source.assignedAreas.map((area) => String(area).trim())
+    : [];
+  const record = {
+    employeeName: String(source.employeeName || "").trim(),
+    shiftDate: String(source.shiftDate || "").trim(),
+    shiftSchedule: String(source.shiftSchedule || "").trim(),
+    dutyStatus: String(source.dutyStatus || "").trim(),
+    assignedAreas: [...new Set(areas)]
+  };
+  const date = new Date(`${record.shiftDate}T00:00:00.000Z`);
+  if (!EXAMINER_SCHEDULE_EMPLOYEES.includes(record.employeeName) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(record.shiftDate) ||
+      Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== record.shiftDate ||
+      !EXAMINER_SCHEDULE_SHIFTS.includes(record.shiftSchedule) ||
+      !EXAMINER_SCHEDULE_STATUSES.includes(record.dutyStatus) ||
+      !record.assignedAreas.length ||
+      record.assignedAreas.some((area) => !EXAMINER_SCHEDULE_AREAS.includes(area))) {
+    throw new Error("Complete the employee, shift date, shift, duty status, and at least one valid assigned area.");
+  }
+  return record;
+}
+
+function saveExaminerSchedule_(request) {
+  const record = normalizeExaminerSchedule_(request.record || {});
+  const sheet = getExaminerScheduleSheet_();
+  const recordId = String(request.recordId || "");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another examiner schedule is being updated. Please retry.");
+  try {
+    const row = recordId ? findScheduleRow_(sheet, recordId) : Math.max(sheet.getLastRow() + 1, 2);
+    record.recordId = recordId || Utilities.getUuid();
+    record.createdAt = recordId
+      ? String(sheet.getRange(row, 2).getDisplayValue() || "")
+      : new Date().toISOString();
+    const values = [
+      record.recordId,
+      safeSheetText_(record.createdAt),
+      safeSheetText_(record.employeeName),
+      safeSheetText_(record.shiftDate),
+      safeSheetText_(record.shiftSchedule),
+      safeSheetText_(record.dutyStatus),
+      safeSheetText_(record.assignedAreas.join(", "))
+    ];
+    sheet.getRange(row, 1, 1, values.length).setValues([values]);
+  } finally {
+    lock.releaseLock();
+  }
+  return record;
+}
+
+function findScheduleRow_(sheet, recordId) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2 || !recordId) throw new Error("The examiner schedule assignment no longer exists.");
+  const found = sheet.getRange(2, 1, lastRow - 1, 1)
+    .createTextFinder(recordId).matchEntireCell(true).findNext();
+  if (!found) throw new Error("The examiner schedule assignment no longer exists. Refresh and retry.");
+  return found.getRow();
+}
+
+function deleteExaminerSchedule_(request) {
+  const sheet = getExaminerScheduleSheet_();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another examiner schedule is being updated. Please retry.");
+  try {
+    sheet.deleteRow(findScheduleRow_(sheet, String(request.recordId || "")));
+  } finally {
+    lock.releaseLock();
+  }
+  return { deleted: true };
+}
+
+function normalizeClientFaq_(source) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error("Enter a valid question and answer.");
+  const record = {};
+  ["category", "questionEn", "answerEn", "questionFil", "answerFil"].forEach((key) => {
+    if (typeof source[key] !== "string") throw new Error("Enter valid FAQ text.");
+    record[key] = source[key].trim();
+  });
+  if (!CLIENT_FAQ_CATEGORIES.includes(record.category)) throw new Error("Choose a valid FAQ category.");
+  if ((!record.questionEn !== !record.answerEn) || (!record.questionFil !== !record.answerFil) ||
+      (!record.questionEn && !record.questionFil)) {
+    throw new Error("Enter a complete question and answer in at least one language.");
+  }
+  if (record.questionEn.length > 500 || record.questionFil.length > 500 ||
+      record.answerEn.length > 4000 || record.answerFil.length > 4000) {
+    throw new Error("The FAQ question or answer is too long.");
+  }
+  return record;
+}
+
+function clientFaqSheet_(create) {
+  const spreadsheet = SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId);
+  if (create) return ensureTab_(spreadsheet, PORTAL_TABS.clientFaqs, CLIENT_FAQ_HEADERS);
+  const sheet = spreadsheet.getSheetByName(PORTAL_TABS.clientFaqs);
+  if (!sheet) throw new Error("Client FAQ storage is not configured. Ask an administrator to run setupPortal.");
+  const headers = sheet.getRange(1, 1, 1, CLIENT_FAQ_HEADERS.length).getDisplayValues()[0];
+  if (CLIENT_FAQ_HEADERS.some((header, index) => headers[index] !== header)) {
+    throw new Error("The Client FAQ tab has an unexpected header row. Contact the administrator.");
+  }
+  return sheet;
+}
+
+function readClientFaqRows_(sheet) {
+  if (sheet.getLastRow() < 2) return [];
+  const seen = new Set();
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, CLIENT_FAQ_HEADERS.length).getDisplayValues()
+    .map((row, index) => {
+      if (!row.some(Boolean)) return null;
+      if (!row[0] || !row[2] || seen.has(row[0])) throw new Error("Client FAQ records have missing or duplicate IDs or revisions. Contact the administrator.");
+      seen.add(row[0]);
+      let data;
+      try {
+        data = JSON.parse(row[1]);
+      } catch (error) {
+        throw new Error("A Client FAQ record contains invalid data. Contact the administrator.");
+      }
+      return { row: index + 2, record: { ...normalizeClientFaq_(data), recordId: row[0], revision: row[2] } };
+    }).filter(Boolean);
+}
+
+function getPublicFaqs_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Client FAQs are being updated. Please retry.");
+  try {
+    return { version: 1, records: readClientFaqRows_(clientFaqSheet_(false)).map((item) => item.record) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveClientFaq_(request, user) {
+  const record = normalizeClientFaq_(request.record);
+  const recordId = String(request.recordId || "");
+  if (typeof request.revision !== "string" || (!recordId && request.revision)) throw new Error("Reload the FAQ before saving.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Client FAQs are being updated. Please retry.");
+  try {
+    const sheet = clientFaqSheet_(true);
+    const rows = readClientFaqRows_(sheet);
+    const existing = recordId ? rows.find((item) => item.record.recordId === recordId) : null;
+    if (recordId && (!existing || existing.record.revision !== request.revision)) {
+      throw new Error("This FAQ was changed or deleted by another user. Reload before saving.");
+    }
+    const id = recordId || Utilities.getUuid();
+    const revision = Utilities.getUuid();
+    const row = existing ? existing.row : Math.max(sheet.getLastRow() + 1, 2);
+    sheet.getRange(row, 1, 1, CLIENT_FAQ_HEADERS.length).setNumberFormat("@").setValues([[
+      id, JSON.stringify(record), revision, new Date().toISOString(),
+      safeSheetText_(String(user.name || user.username || "").trim())
+    ]]);
+    SpreadsheetApp.flush();
+    return { version: 1, record: { ...record, recordId: id, revision } };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteClientFaq_(request) {
+  const recordId = String(request.recordId || "");
+  if (!recordId || typeof request.revision !== "string" || !request.revision) throw new Error("Reload the FAQ before deleting.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Client FAQs are being updated. Please retry.");
+  try {
+    const sheet = clientFaqSheet_(false);
+    const existing = readClientFaqRows_(sheet).find((item) => item.record.recordId === recordId);
+    if (!existing || existing.record.revision !== request.revision) {
+      throw new Error("This FAQ was changed or deleted by another user. Reload before deleting.");
+    }
+    sheet.deleteRow(existing.row);
+    SpreadsheetApp.flush();
+    return { version: 1, deleted: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getManualPermitSheet_() {
+  const spreadsheet = SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId);
+  const headers = MANUAL_PERMIT_HEADERS.slice(0, 23);
+  const reviewedByIndex = headers.indexOf("Reviewed By");
+  const sheet = ensureTab_(spreadsheet, PORTAL_TABS.manualPermits, headers, {
+    [reviewedByIndex]: ["Encoder"]
+  });
+  const lastColumn = MANUAL_PERMIT_HEADERS.length;
+  if (sheet.getMaxColumns() < lastColumn) sheet.insertColumnsAfter(sheet.getMaxColumns(), lastColumn - sheet.getMaxColumns());
+  for (let column = 24; column <= lastColumn; column++) {
+    const header = sheet.getRange(1, column).getDisplayValue();
+    const expected = MANUAL_PERMIT_HEADERS[column - 1];
+    if (!header && sheet.getLastColumn() < column) {
+      sheet.getRange(1, column).setValue(expected);
+    } else if ((expected === "Purpose" && header === "Transfer Purpose") ||
+               (expected === "Other Purpose" && header === "Other Transfer Purpose")) {
+      sheet.getRange(1, column).setValue(expected);
+    } else if (header !== expected) {
+      throw new Error('A "Manual Permit Monitoring" supplemental column is not empty or has an unexpected header.');
+    }
+  }
+  return sheet;
+}
+
+function getManualPermitAttachmentFolder_() {
+  const folderId = PropertiesService.getScriptProperties().getProperty("MANUAL_PERMIT_ATTACHMENT_FOLDER_ID");
+  if (!folderId) throw new Error("Manual permit photo storage is not configured. Contact the administrator.");
+  return DriveApp.getFolderById(folderId);
+}
+
+function validateManualPermitPhotos_(photos, permitType) {
+  if (!Array.isArray(photos) || photos.length < 1 || photos.length > 5) {
+    throw new Error("Select between 1 and 5 application photos.");
+  }
+  let total = 0;
+  return photos.map((photo) => {
+    if (!photo || !MANUAL_PERMIT_ATTACHMENT_TYPES.includes(photo.documentType) ||
+        (photo.documentType === "Previous Approved Transfer Notification" && permitType !== "Transfer Notification")) {
+      throw new Error("Choose a valid document type for every attachment.");
+    }
+    if (!photo || !["image/jpeg", "image/png"].includes(photo.type) ||
+        typeof photo.data !== "string" || photo.data.length > 2796204 ||
+        !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(photo.data)) {
+      throw new Error("Application photos must be valid JPEG or PNG files.");
+    }
+    const bytes = Utilities.base64Decode(photo.data);
+    total += bytes.length;
+    if (!bytes.length || total > 2 * 1024 * 1024) throw new Error("Application photos must be 2 MB or less combined.");
+    const prefix = bytes.slice(0, 8).map((value) => value & 255);
+    const jpeg = prefix[0] === 255 && prefix[1] === 216 && prefix[2] === 255;
+    const png = [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => prefix[index] === value);
+    if ((photo.type === "image/jpeg" && !jpeg) || (photo.type === "image/png" && !png)) {
+      throw new Error("Application photos must be valid JPEG or PNG files.");
+    }
+    return { type: photo.type, bytes, documentType: photo.documentType };
+  });
+}
+
+function readManualPermitRecords_() {
+  const sheet = getManualPermitSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { records: [] };
+  const rows = sheet.getRange(2, 1, lastRow - 1, MANUAL_PERMIT_HEADERS.length).getDisplayValues();
+  const records = rows.map((row) => {
+    if (!row[0]) return null;
+    return manualPermitRecordFromRow_(row);
+  }).filter(Boolean);
+  return { records };
+}
+
+function manualPermitRecordFromRow_(row) {
+  const record = { recordId: row[0] };
+  MANUAL_PERMIT_RECORD_FIELDS.forEach((field, index) => {
+    record[field] = row[index + 1] || "";
+  });
+  return record;
+}
+
+function validateManualPermitPurpose_(record) {
+  const purposes = MANUAL_PERMIT_PURPOSES[record.permitType];
+  if (!purposes) {
+    record.purpose = "";
+    record.purposeOther = "";
+    return;
+  }
+  if (!purposes.includes(record.purpose) ||
+      (record.purpose === "Other" && !record.purposeOther)) {
+    throw new Error("Choose a purpose and specify it if you select Other.");
+  }
+  if (record.purpose !== "Other") record.purposeOther = "";
+}
+
+function validateManualPermitBringDetails_(record) {
+  const purposes = MANUAL_PERMIT_BRING_PURPOSES[record.permitType];
+  const fields = ["partyAddress", "containerTruckCount", "bringClassification", "bringPurposes", "bringPurposeOther", "ttcbwPboNumber", "ttncbwPboNumber"];
+  if (!purposes) {
+    fields.forEach((field) => { record[field] = ""; });
+    return;
+  }
+  const parse = (value, allowed, label) => {
+    const selected = value ? value.split(";").map((item) => item.trim()) : [];
+    if (selected.some((item) => !allowed.includes(item)) || new Set(selected).size !== selected.length) {
+      throw new Error(`Choose valid ${label} for this permit type.`);
+    }
+    return selected;
+  };
+  const classifications = parse(record.bringClassification, MANUAL_PERMIT_BRING_CLASSIFICATIONS, "classifications");
+  const selectedPurposes = parse(record.bringPurposes, purposes, "purposes");
+  if (record.permitType === "PBO" && selectedPurposes.includes("Others") && !record.bringPurposeOther) {
+    throw new Error("Specify the other PBO purpose.");
+  }
+  record.bringClassification = classifications.join("; ");
+  record.bringPurposes = selectedPurposes.join("; ");
+  if (!selectedPurposes.includes("Others")) record.bringPurposeOther = "";
+  if (!selectedPurposes.includes("Return from TTCBW under PBO number")) record.ttcbwPboNumber = "";
+  if (!selectedPurposes.includes("Return from TTNCBW under PBO number")) record.ttncbwPboNumber = "";
+}
+
+function manualPermitValidUntil_(startDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return "";
+  const date = new Date(`${startDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== startDate) return "";
+  date.setUTCDate(date.getUTCDate() + 29);
+  return date.getUTCFullYear() <= 9999 ? date.toISOString().slice(0, 10) : "";
+}
+
+function validateManualPermitItemValues_(record) {
+  const count = String(record.commodityDescription || "").split(";").length;
+  if (["itemDollarValues", "itemPesoValues"].some((name) =>
+    record[name] && record[name].split(";").length > count)) {
+    throw new Error("Enter at most one value per commodity, in commodity order.");
+  }
+}
+
+function normalizeManualPermitRecord_(source) {
+  const record = {};
+  MANUAL_PERMIT_RECORD_FIELDS.forEach((field) => {
+    record[field] = String(source[field] || "").trim();
+  });
+  if (!MANUAL_PERMIT_TYPES.includes(record.permitType) ||
+      !MANUAL_PERMIT_SCOPES.includes(record.scope) ||
+      !MANUAL_PERMIT_SCOPES_BY_TYPE[record.permitType].includes(record.scope) ||
+      !MANUAL_PERMIT_STATUSES.includes(record.status)) {
+    throw new Error("Choose a valid permit type, applicant type, and permit status.");
+  }
+  validateManualPermitPurpose_(record);
+  validateManualPermitBringDetails_(record);
+  validateManualPermitItemValues_(record);
+  const usesRecommendation = ["PBI", "PBO", "Transfer Notification"].includes(record.permitType);
+  if (!usesRecommendation) {
+    record.recommendedDate = "";
+    record.recommendedBy = "";
+  }
+  if ([record.recommendedDate, record.approvedDate].some((date) => date && !manualPermitValidUntil_(date))) {
+    throw new Error("Enter valid recommendation and approval dates.");
+  }
+  const active = ["Issued", "Completed", "Approved"].includes(record.status);
+  const startDate = usesRecommendation ? record.recommendedDate : record.approvedDate;
+  if (record.status === "Recommended" && (!usesRecommendation || !record.recommendedDate || !record.recommendedBy)) {
+    throw new Error("Enter the reviewer, recommended by, and date recommended before recommending the application.");
+  }
+  if (active && !startDate) {
+    throw new Error(`Enter the ${usesRecommendation ? "date recommended" : "date approved"} to calculate the 30-day validity.`);
+  }
+  record.validUntil = active ? manualPermitValidUntil_(startDate) : "";
+  if (!record.clientName || record.clientName.length > 200 ||
+      record.clientEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.clientEmail) ||
+      !record.applicationDate || !record.enterprise || !record.commodityDescription ||
+      !record.supplierOrConsignee || !record.documentReferenceNumber ||
+      !record.quantity || !record.unitOfMeasure) {
+    throw new Error("Complete the required applicant and permit application details.");
+  }
+  if (record.status !== "Pending Staff Review" && !record.encoder) {
+    throw new Error("Enter the reviewer before changing the request from pending.");
+  }
+  if (MANUAL_PERMIT_RECORD_FIELDS.some((field) => record[field].length > 5000)) {
+    throw new Error("A manual permit field exceeds the maximum length.");
+  }
+  return record;
+}
+
+function submitManualPermitRequest_(request) {
+  const source = request.record || {};
+  const record = {};
+  MANUAL_PERMIT_RECORD_FIELDS.forEach((field) => {
+    record[field] = String(source[field] || "").trim();
+  });
+  record.status = "Pending Staff Review";
+  record.submittedAt = new Date().toISOString();
+  record.controlNumber = "";
+  record.encoder = "";
+  record.recommendedBy = "";
+  record.approver = "";
+  record.remarks = "";
+  record.timeIn = "";
+  record.timeOut = "";
+  record.recommendedDate = "";
+  record.approvedDate = "";
+  record.validUntil = "";
+  record.attachmentIds = "";
+  record.attachmentTypes = "";
+  if (!MANUAL_PERMIT_TYPES.includes(record.permitType) ||
+      !MANUAL_PERMIT_SCOPES.includes(record.scope) ||
+      !MANUAL_PERMIT_SCOPES_BY_TYPE[record.permitType].includes(record.scope) ||
+      !record.clientName || record.clientName.length > 200 ||
+      record.clientEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.clientEmail) ||
+      !record.applicationDate || !record.enterprise || !record.commodityDescription ||
+      !record.supplierOrConsignee || !record.documentReferenceNumber ||
+      !record.quantity || !record.unitOfMeasure ||
+      MANUAL_PERMIT_RECORD_FIELDS.some((field) => record[field].length > 5000)) {
+    throw new Error("Complete the required client and permit application details.");
+  }
+  validateManualPermitPurpose_(record);
+  validateManualPermitBringDetails_(record);
+  validateManualPermitItemValues_(record);
+
+  const cache = CacheService.getScriptCache();
+  const emailKey = Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    record.clientEmail.toLowerCase(),
+    Utilities.Charset.UTF_8
+  )).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+  const rateKey = `manual-permit-request:${emailKey}`;
+  const requestCount = Number(cache.get(rateKey) || 0);
+  if (requestCount >= 5) throw new Error("The permit application limit was reached. Please try again later.");
+  const photos = validateManualPermitPhotos_(request.photos, record.permitType);
+  const folder = getManualPermitAttachmentFolder_();
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another permit application is being submitted. Please try again.");
+  try {
+    record.recordId = Utilities.getUuid();
+    const sheet = getManualPermitSheet_();
+    const files = [];
+    try {
+      photos.forEach((photo, index) => {
+        const extension = photo.type === "image/png" ? "png" : "jpg";
+        const blob = Utilities.newBlob(photo.bytes, photo.type, `${record.recordId}-${index + 1}.${extension}`);
+        files.push(folder.createFile(blob));
+      });
+      record.attachmentIds = files.map((file) => file.getId()).join(";");
+      record.attachmentTypes = photos.map((photo) => photo.documentType).join("; ");
+      const row = [record.recordId, ...MANUAL_PERMIT_RECORD_FIELDS.map((field) => safeSheetText_(record[field]))];
+      const newRow = Math.max(sheet.getLastRow() + 1, 2);
+      sheet.getRange(newRow, MANUAL_PERMIT_HEADERS.indexOf("Date Recommended") + 1, 1, 3).setNumberFormat("@");
+      sheet.getRange(newRow, 1, 1, row.length).setValues([row]);
+    } catch (error) {
+      const cleanupErrors = [];
+      files.forEach((file) => {
+        try {
+          file.setTrashed(true);
+        } catch (cleanupError) {
+          cleanupErrors.push(file.getId());
+        }
+      });
+      if (cleanupErrors.length) throw new Error(`${error.message} Photo cleanup failed for file IDs: ${cleanupErrors.join(", ")}.`);
+      throw error;
+    }
+    cache.put(rateKey, String(requestCount + 1), 21600);
+  } finally {
+    lock.releaseLock();
+  }
+  return record;
+}
+
+function findManualPermitRow_(sheet, recordId) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2 || !recordId) throw new Error("The manual permit record no longer exists.");
+  const found = sheet.getRange(2, 1, lastRow - 1, 1)
+    .createTextFinder(recordId).matchEntireCell(true).findNext();
+  if (!found) throw new Error("The manual permit record no longer exists. Refresh and retry.");
+  return found.getRow();
+}
+
+const MANUAL_PERMIT_CORRECTION_FIELDS = [
+  "clientName", "clientPhone", "officialNameAndSignature", "permitType", "purpose", "purposeOther", "scope",
+  "applicationDate", "enterprise", "commodityDescription", "supplierOrConsignee",
+  "documentReferenceNumber", "quantity", "unitOfMeasure", "pesoValue", "dollarValue", "itemDollarValues", "itemPesoValues",
+  "partyAddress", "containerTruckCount", "bringClassification", "bringPurposes", "bringPurposeOther",
+  "ttcbwPboNumber", "ttncbwPboNumber"
+];
+const MANUAL_PERMIT_EDIT_PREFIX = "MANUAL_PERMIT_EDIT_LINK_";
+
+function manualPermitEditKey_(recordId) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(recordId)) throw new Error("The correction link is invalid or expired.");
+  return MANUAL_PERMIT_EDIT_PREFIX + recordId;
+}
+
+function manualPermitTokenHash_(token) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8)
+    .map((byte) => (byte & 255).toString(16).padStart(2, "0")).join("");
+}
+
+function verifyManualPermitEdit_(recordId, token) {
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("The correction link is invalid or expired.");
+  const saved = PropertiesService.getScriptProperties().getProperty(manualPermitEditKey_(recordId));
+  if (!saved) throw new Error("The correction link is invalid or expired.");
+  let link;
+  try {
+    link = JSON.parse(saved);
+  } catch (error) {
+    throw new Error("The correction link is invalid or expired. Contact EAD for a new link.");
+  }
+  const actual = manualPermitTokenHash_(token);
+  const expected = String(link.hash || "");
+  let difference = expected.length ^ actual.length;
+  for (let index = 0; index < actual.length; index++) {
+    difference |= actual.charCodeAt(index) ^ (expected.charCodeAt(index) || 0);
+  }
+  if (difference || !Number.isFinite(link.expiresAt) || link.expiresAt <= Date.now()) {
+    throw new Error("The correction link is invalid or expired. Contact EAD for a new link.");
+  }
+}
+
+function sendManualPermitCorrectionEmail_(record) {
+  const properties = PropertiesService.getScriptProperties();
+  const pageUrl = String(properties.getProperty("MANUAL_PERMIT_EDIT_PAGE_URL") || "").trim();
+  if (!/^https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?\/(?:[A-Za-z0-9._~%/-]*\/)?manual-permit\.html$/.test(pageUrl)) {
+    throw new Error("Configure the HTTPS MANUAL_PERMIT_EDIT_PAGE_URL script property.");
+  }
+  const allProperties = properties.getProperties();
+  Object.keys(allProperties).filter((key) => key.startsWith(MANUAL_PERMIT_EDIT_PREFIX)).forEach((key) => {
+    let link;
+    try {
+      link = JSON.parse(allProperties[key]);
+    } catch (error) {
+      throw new Error("A saved correction link is invalid. Contact the administrator.");
+    }
+    if (!Number.isFinite(link.expiresAt)) throw new Error("A saved correction link has an invalid expiry.");
+    if (link.expiresAt <= Date.now()) properties.deleteProperty(key);
+  });
+  const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").toLowerCase();
+  const key = manualPermitEditKey_(record.recordId);
+  properties.setProperty(key, JSON.stringify({
+    hash: manualPermitTokenHash_(token),
+    expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
+  }));
+  const link = `${pageUrl}#correction=${encodeURIComponent(record.recordId)}.${token}`;
+  try {
+    MailApp.sendEmail({
+      to: record.clientEmail,
+      subject: "EAD manual permit application: correction requested",
+      body: `EAD returned your manual permit application for correction.\n\nTracking number: ${record.recordId}\n\nOpen this link to review and resubmit your application:\n${link}\n\nThis link expires in 7 days and can be used to submit one correction. Do not share it. Contact EAD if you need help.`
+    });
+  } catch (error) {
+    properties.deleteProperty(key);
+    throw error;
+  }
+}
+
+function getManualPermitCorrection_(request) {
+  const recordId = String(request.recordId || "");
+  const token = String(request.editToken || "");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("The application is being updated. Please retry.");
+  try {
+    verifyManualPermitEdit_(recordId, token);
+    const sheet = getManualPermitSheet_();
+    const row = findManualPermitRow_(sheet, recordId);
+    const record = manualPermitRecordFromRow_(sheet.getRange(row, 1, 1, MANUAL_PERMIT_HEADERS.length).getDisplayValues()[0]);
+    if (record.status !== "Returned") throw new Error("This application is no longer available for correction.");
+    const result = { recordId, clientEmail: record.clientEmail, attachmentTypes: record.attachmentTypes, permitTypeLocked: Boolean(record.controlNumber) };
+    MANUAL_PERMIT_CORRECTION_FIELDS.forEach((field) => { result[field] = record[field]; });
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function submitManualPermitCorrection_(request) {
+  const recordId = String(request.recordId || "");
+  const token = String(request.editToken || "");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("The application is being updated. Please retry.");
+  try {
+    verifyManualPermitEdit_(recordId, token);
+    const sheet = getManualPermitSheet_();
+    const row = findManualPermitRow_(sheet, recordId);
+    const previous = manualPermitRecordFromRow_(sheet.getRange(row, 1, 1, MANUAL_PERMIT_HEADERS.length).getDisplayValues()[0]);
+    if (previous.status !== "Returned") throw new Error("This application is no longer available for correction.");
+    const corrected = { ...previous, status: "Pending Staff Review" };
+    MANUAL_PERMIT_CORRECTION_FIELDS.forEach((field) => {
+      if (["pesoValue", "dollarValue", "itemDollarValues", "itemPesoValues"].includes(field) &&
+          !Object.prototype.hasOwnProperty.call(request.record || {}, field)) return;
+      corrected[field] = String((request.record || {})[field] || "").trim();
+    });
+    if (previous.controlNumber && corrected.permitType !== previous.permitType) {
+      throw new Error("The permit type cannot be changed after a control number has been assigned.");
+    }
+    if (request.photos === undefined && corrected.permitType !== "Transfer Notification" &&
+        previous.attachmentTypes.split(";").some((type) => type.trim() === "Previous Approved Transfer Notification")) {
+      throw new Error("Replace the attachments when changing from Transfer Notification to this permit type.");
+    }
+    corrected.recommendedBy = "";
+    corrected.approver = "";
+    corrected.recommendedDate = "";
+    corrected.approvedDate = "";
+    corrected.validUntil = "";
+    const record = normalizeManualPermitRecord_(corrected);
+    record.recordId = recordId;
+    if (request.photos !== undefined) {
+      const photos = validateManualPermitPhotos_(request.photos, record.permitType);
+      const folder = getManualPermitAttachmentFolder_();
+      const files = [];
+      try {
+        photos.forEach((photo, index) => {
+          const extension = photo.type === "image/png" ? "png" : "jpg";
+          files.push(folder.createFile(Utilities.newBlob(photo.bytes, photo.type, `${recordId}-correction-${index + 1}.${extension}`)));
+        });
+      } catch (error) {
+        const failed = [];
+        files.forEach((file) => {
+          try { file.setTrashed(true); } catch (cleanupError) { failed.push(file.getId()); }
+        });
+        if (failed.length) throw new Error(`${error.message} Photo cleanup failed for file IDs: ${failed.join(", ")}.`);
+        throw error;
+      }
+      record.attachmentIds = files.map((file) => file.getId()).join(";");
+      record.attachmentTypes = photos.map((photo) => photo.documentType).join("; ");
+    }
+    const values = [recordId, ...MANUAL_PERMIT_RECORD_FIELDS.map((field) => safeSheetText_(record[field]))];
+    try {
+      sheet.getRange(row, 1, 1, values.length).setValues([values]);
+      SpreadsheetApp.flush();
+    } catch (error) {
+      throw new Error("The correction could not be confirmed. Contact EAD before retrying.");
+    }
+    let cleanupWarning = false;
+    try {
+      PropertiesService.getScriptProperties().deleteProperty(manualPermitEditKey_(recordId));
+    } catch (error) {
+      Logger.log(`Could not remove used manual permit correction link for ${recordId}: ${error.message}`);
+      cleanupWarning = true;
+    }
+    return {
+      recordId, status: record.status, cleanupWarning,
+      partyAddress: record.partyAddress, containerTruckCount: record.containerTruckCount,
+      bringClassification: record.bringClassification, bringPurposes: record.bringPurposes,
+      bringPurposeOther: record.bringPurposeOther, ttcbwPboNumber: record.ttcbwPboNumber,
+      ttncbwPboNumber: record.ttncbwPboNumber,
+      itemDollarValues: record.itemDollarValues, itemPesoValues: record.itemPesoValues
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function manualPermitSequence_(permitType, year) {
+  const yy = year.slice(-2);
+  const code = {
+    PBI: "PBI", PBO: "PBO", ENGP: "ENT", EXGP: "EXT", "Transfer Notification": "TN"
+  }[permitType];
+  if (!code) throw new Error("Cannot assign a control number for this permit type.");
+  const pattern = code === "PBI" || code === "PBO"
+    ? new RegExp(`^${code}-(\\d{4})-${yy}$`, "i")
+    : code === "TN"
+    ? new RegExp(`^${yy}-(\\d{4})-TN$`, "i")
+    : new RegExp(`^B${yy}-(\\d{4})-${code}$`, "i");
+  const key = `MANUAL_PERMIT_SEQUENCE_${year}_${code}`;
+  return { code, yy, pattern, key };
+}
+
+function readManualPermitSequence_(properties, key) {
+  const stored = properties.getProperty(key);
+  if (stored !== null && !/^(?:0|[1-9]\d{0,3})$/.test(stored)) {
+    throw new Error("The saved manual permit sequence is invalid. Contact the administrator.");
+  }
+  return stored === null ? 0 : Number(stored);
+}
+
+function rememberManualPermitControlNumber_(number) {
+  const year = Utilities.formatDate(new Date(), "Asia/Manila", "yyyy");
+  for (const type of MANUAL_PERMIT_TYPES) {
+    const sequence = manualPermitSequence_(type, year);
+    const match = sequence.pattern.exec(String(number || "").trim());
+    if (!match) continue;
+    const properties = PropertiesService.getScriptProperties();
+    const highest = Math.max(readManualPermitSequence_(properties, sequence.key), Number(match[1]));
+    properties.setProperty(sequence.key, String(highest));
+    return;
+  }
+}
+
+function nextManualPermitControlNumber_(sheet, permitType) {
+  const year = Utilities.formatDate(new Date(), "Asia/Manila", "yyyy");
+  const { code, yy, pattern, key } = manualPermitSequence_(permitType, year);
+  const properties = PropertiesService.getScriptProperties();
+  let highest = readManualPermitSequence_(properties, key);
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    const column = MANUAL_PERMIT_HEADERS.indexOf("EAD Control Number") + 1;
+    sheet.getRange(2, column, lastRow - 1, 1).getDisplayValues().forEach(([value]) => {
+      const match = pattern.exec(String(value).trim());
+      if (match) highest = Math.max(highest, Number(match[1]));
+    });
+  }
+  if (highest >= 9999) throw new Error("The yearly control number series has reached 9999. Contact the administrator.");
+  const next = highest + 1;
+  properties.setProperty(key, String(next));
+  const serial = String(next).padStart(4, "0");
+  if (code === "PBI" || code === "PBO") return `${code}-${serial}-${yy}`;
+  if (code === "TN") return `${yy}-${serial}-TN`;
+  return `B${yy}-${serial}-${code}`;
+}
+
+function saveManualPermit_(request) {
+  const source = request.record || {};
+  const record = normalizeManualPermitRecord_(source);
+  const field = record.status === "Recommended" ? "recommendedBy" : record.status === "Approved" ? "approver" : "";
+  if (field) {
+    const usesRecommendation = ["PBI", "PBO", "Transfer Notification"].includes(record.permitType);
+    const positions = field === "recommendedBy"
+      ? (usesRecommendation ? ["Document Examiner III"] : [])
+      : usesRecommendation
+        ? ["Division Manager A", "Enterprise Services Officer V"]
+        : EXAMINATION_CLEARER_POSITIONS;
+    if (!listManualPermitStaff_().some((staff) => staff.name === record[field] && positions.includes(staff.position))) {
+      throw new Error(`Select an eligible ${field === "approver" ? "approver" : "recommender"} for this permit type.`);
+    }
+  }
+  const recordId = String(request.recordId || "");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another permit record is being updated. Please retry.");
+  try {
+    const sheet = getManualPermitSheet_();
+    const row = recordId ? findManualPermitRow_(sheet, recordId) : Math.max(sheet.getLastRow() + 1, 2);
+    if (recordId) {
+      const currentStatus = String(sheet.getRange(row, MANUAL_PERMIT_HEADERS.indexOf("Status") + 1).getDisplayValue() || "");
+      if (typeof request.expectedStatus !== "string" || currentStatus !== request.expectedStatus) {
+        throw new Error("The application status changed. Refresh the records before saving.");
+      }
+      const previous = manualPermitRecordFromRow_(sheet.getRange(row, 1, 1, MANUAL_PERMIT_HEADERS.length).getDisplayValues()[0]);
+      ["itemDollarValues", "itemPesoValues"].forEach((name) => {
+        if (!Object.prototype.hasOwnProperty.call(source, name)) record[name] = previous[name];
+      });
+      validateManualPermitItemValues_(record);
+    }
+    record.recordId = recordId || Utilities.getUuid();
+    if (!record.submittedAt) {
+      record.submittedAt = recordId
+        ? String(sheet.getRange(row, 3).getDisplayValue() || "")
+        : new Date().toISOString();
+    }
+    const controlColumn = MANUAL_PERMIT_HEADERS.indexOf("EAD Control Number") + 1;
+    record.controlNumber = recordId ? String(sheet.getRange(row, controlColumn).getDisplayValue() || "") : "";
+    const existingType = recordId ? String(sheet.getRange(row, MANUAL_PERMIT_HEADERS.indexOf("Permit Type") + 1).getDisplayValue() || "") : "";
+    if (record.controlNumber && existingType !== record.permitType) {
+      throw new Error("The permit type cannot be changed after a control number has been assigned.");
+    }
+    record.attachmentIds = recordId ? String(sheet.getRange(row, MANUAL_PERMIT_HEADERS.indexOf("Attachment File IDs") + 1).getDisplayValue() || "") : "";
+    record.attachmentTypes = recordId ? String(sheet.getRange(row, MANUAL_PERMIT_HEADERS.indexOf("Attachment Types") + 1).getDisplayValue() || "") : "";
+    record.timeIn = recordId ? String(sheet.getRange(row, MANUAL_PERMIT_HEADERS.indexOf("Time In") + 1).getDisplayValue() || "") : "";
+    record.timeOut = recordId ? String(sheet.getRange(row, MANUAL_PERMIT_HEADERS.indexOf("Time Out") + 1).getDisplayValue() || "") : "";
+    if (["Issued", "Completed", "Approved"].includes(record.status) && !record.controlNumber) {
+      record.controlNumber = nextManualPermitControlNumber_(sheet, record.permitType);
+    }
+    const values = [record.recordId, ...MANUAL_PERMIT_RECORD_FIELDS.map((field) => safeSheetText_(record[field]))];
+    sheet.getRange(row, MANUAL_PERMIT_HEADERS.indexOf("Date Recommended") + 1, 1, 3).setNumberFormat("@");
+    sheet.getRange(row, 1, 1, values.length).setValues([values]);
+    SpreadsheetApp.flush();
+    try {
+      PropertiesService.getScriptProperties().deleteProperty(manualPermitEditKey_(record.recordId));
+      if (record.status === "Returned") {
+        sendManualPermitCorrectionEmail_(record);
+        record.correctionEmailStatus = "sent";
+      }
+    } catch (error) {
+      Logger.log(`Manual permit correction notification failed for ${record.recordId}: ${error.message}`);
+      record.correctionEmailStatus = "failed";
+      record.correctionEmailError = error.message;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  record.validityVersion = 1;
+  record.controlNumberVersion = 1;
+  return record;
+}
+
+function deleteManualPermit_(request) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another permit record is being updated. Please retry.");
+  try {
+    const sheet = getManualPermitSheet_();
+    const row = findManualPermitRow_(sheet, String(request.recordId || ""));
+    PropertiesService.getScriptProperties().deleteProperty(manualPermitEditKey_(String(request.recordId || "")));
+    const controlColumn = MANUAL_PERMIT_HEADERS.indexOf("EAD Control Number") + 1;
+    rememberManualPermitControlNumber_(sheet.getRange(row, controlColumn).getDisplayValue());
+    sheet.deleteRow(row);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { deleted: true };
+}
+
+function login_(request) {
+  const username = String(request.username || "").trim().toLowerCase();
+  const password = String(request.password || "");
+  if (!isValidUsername_(username) || !password || password.length > 256) {
+    throw new Error("Enter your username and password.");
+  }
+  const usernameKey = Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    username,
+    Utilities.Charset.UTF_8
+  )).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+  const attemptKey = `login-attempts:${usernameKey}`;
+  const cache = CacheService.getScriptCache();
+  const attempts = Number(cache.get(attemptKey) || 0);
+  if (attempts >= 10) throw new Error("Too many sign-in attempts. Try again in 15 minutes.");
+  const user = findUserByUsername_(username);
+  if (!user || user.status !== "Active" || hashPassword_(password, user.salt) !== user.passwordHash) {
+    cache.put(attemptKey, String(attempts + 1), 900);
+    throw new Error("Username or password is incorrect, or the account is inactive.");
+  }
+  cache.remove(attemptKey);
+  const token = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put(
+    `session:${token}`,
+    JSON.stringify({ userId: user.userId }),
+    PORTAL_CONFIG.sessionSeconds
+  );
+  return { token, user: safeUser_(user) };
+}
+
+function requireSession_(token) {
+  if (!token) throw new Error("Your session has expired. Sign in again.");
+  const cached = CacheService.getScriptCache().get(`session:${token}`);
+  if (!cached) throw new Error("Your session has expired. Sign in again.");
+  const session = JSON.parse(cached);
+  const user = findUserById_(session.userId);
+  if (!user || user.status !== "Active") throw new Error("This account is inactive.");
+  return user;
+}
+
+function requireAdministrator_(user) {
+  if (user.position.toLowerCase() !== "administrator") {
+    throw new Error("Administrator access is required for this action.");
+  }
+}
+
+function getUserSheet_() {
+  return ensureTab_(
+    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.users,
+    USER_HEADERS
+  );
+}
+
+function listManualPermitStaff_() {
+  const sheet = getUserSheet_();
+  if (sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 3, sheet.getLastRow() - 1, 4).getValues()
+    .filter(([name, , position, status]) => name && position && ["Active", "Pending setup"].includes(String(status)))
+    .map(([name, , position]) => ({ name: String(name).trim(), position: String(position).trim() }));
+}
+
+function findUserByUsername_(username) {
+  const sheet = getUserSheet_();
+  if (sheet.getLastRow() < 2) return null;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, USER_HEADERS.length).getValues();
+  const row = rows.find((values) => String(values[1]).toLowerCase() === username);
+  return row ? userFromRow_(row) : null;
+}
+
+function findUserById_(id) {
+  const sheet = getUserSheet_();
+  if (sheet.getLastRow() < 2) return null;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, USER_HEADERS.length).getValues();
+  const row = rows.find((values) => values[0] === id);
+  return row ? userFromRow_(row) : null;
+}
+
+function userFromRow_(row) {
+  return {
+    userId: String(row[0]), username: String(row[1]), name: String(row[2]),
+    email: String(row[3]), position: String(row[4]), status: String(row[5]),
+    created: row[6] instanceof Date ? Utilities.formatDate(row[6], Session.getScriptTimeZone(), "MMM d, yyyy") : String(row[6]),
+    salt: String(row[7]), passwordHash: String(row[8])
+  };
+}
+
+function safeUser_(user) {
+  return {
+    userId: user.userId,
+    username: user.username,
+    name: user.name,
+    email: user.email,
+    position: user.position,
+    status: user.status,
+    created: user.created
+  };
+}
+
+function listUsers_(user) {
+  requireAdministrator_(user);
+  const sheet = getUserSheet_();
+  if (sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, USER_HEADERS.length).getValues()
+    .map(userFromRow_).map(safeUser_);
+}
+
+function saveUser_(actor, request) {
+  requireAdministrator_(actor);
+  const username = String(request.username || "").trim();
+  const name = String(request.name || "").trim();
+  const email = String(request.email || "").trim();
+  const position = String(request.position || "").trim();
+  const password = String(request.password || "");
+  const userId = String(request.userId || "");
+  if (!isValidUsername_(username) || !name || !position || name.length > 200 || position.length > 100) {
+    throw new Error("Enter a valid username, name, and position.");
+  }
+  const sheet = getUserSheet_();
+  const existing = userId ? findUserById_(userId) : null;
+  if (userId && !existing) throw new Error("The account no longer exists.");
+  const conflict = findUserByUsername_(username.toLowerCase());
+  if (conflict && conflict.userId !== userId) throw new Error("That username is already in use.");
+  if ((!existing || existing.status === "Pending setup") && (password.length < 12 || password.length > 256)) {
+    throw new Error("New accounts require a password between 12 and 256 characters.");
+  }
+  if (password && (password.length < 12 || password.length > 256)) {
+    throw new Error("Passwords must be between 12 and 256 characters.");
+  }
+
+  const salt = password ? Utilities.getUuid().replace(/-/g, "") : existing.salt;
+  const existingRow = existing ? findUserRow_(sheet, userId) : 0;
+  const createdAt = existing
+    ? sheet.getRange(existingRow, 7).getValue() || new Date()
+    : new Date();
+  const values = [
+    existing ? existing.userId : Utilities.getUuid(), username, name, email,
+    position, "Active", createdAt,
+    salt, password ? hashPassword_(password, salt) : existing.passwordHash
+  ];
+  if (existing) sheet.getRange(existingRow, 1, 1, values.length).setValues([values]);
+  else sheet.appendRow(values);
+  return { users: listUsers_(actor) };
+}
+
+function findUserRow_(sheet, userId) {
+  const finder = sheet.getRange(2, 1, Math.max(1, sheet.getLastRow() - 1), 1)
+    .createTextFinder(userId).matchEntireCell(true);
+  const cell = finder.findNext();
+  if (!cell) throw new Error("The account no longer exists.");
+  return cell.getRow();
+}
+
+function updateProfile_(user, request) {
+  const name = String(request.name || "").trim();
+  const email = String(request.email || "").trim();
+  if (!name) throw new Error("Name is required.");
+  if (name.length > 200 || (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) {
+    throw new Error("Enter a valid name and email address.");
+  }
+  const sheet = getUserSheet_();
+  const row = findUserRow_(sheet, user.userId);
+  sheet.getRange(row, 3, 1, 2).setValues([[name, email]]);
+  const updated = findUserById_(user.userId);
+  return { currentUser: safeUser_(updated) };
+}
+
+function changePassword_(user, request) {
+  const currentPassword = String(request.currentPassword || "");
+  const newPassword = String(request.newPassword || "");
+  if (currentPassword.length > 256 || newPassword.length < 12 || newPassword.length > 256) {
+    throw new Error("New passwords must be between 12 and 256 characters.");
+  }
+  if (hashPassword_(currentPassword, user.salt) !== user.passwordHash) throw new Error("Current password is incorrect.");
+  const salt = Utilities.getUuid().replace(/-/g, "");
+  getUserSheet_().getRange(findUserRow_(getUserSheet_(), user.userId), 8, 1, 2)
+    .setValues([[salt, hashPassword_(newPassword, salt)]]);
+  return { changed: true };
+}
+
+function setExaminationClearer_(request) {
+  const recordId = String(request.recordId || "");
+  const clearer = String(request.clearer || "").trim();
+  if (!recordId || !clearer || typeof request.expectedClearer !== "string") {
+    throw new Error("Select an examiner and refresh the examination record.");
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another records update is in progress. Please retry.");
+  try {
+    if (!listManualPermitStaff_().some((staff) =>
+      staff.name === clearer && EXAMINATION_CLEARER_POSITIONS.includes(staff.position))) {
+      throw new Error("Select an eligible Document Examiner I, II, or III.");
+    }
+    const sheet = getDataSheet_("examination");
+    const idColumn = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), PORTAL_CONFIG.examinationColumns))
+      .getDisplayValues()[0].indexOf(RECORD_ID_HEADER) + 1;
+    if (!idColumn || sheet.getLastRow() < 2) {
+      throw new Error("The examination record no longer exists. Refresh and retry.");
+    }
+    const found = sheet.getRange(2, idColumn, sheet.getLastRow() - 1, 1)
+      .createTextFinder(recordId).matchEntireCell(true).findNext();
+    if (!found) throw new Error("The examination record no longer exists. Refresh and retry.");
+    const cell = sheet.getRange(found.getRow(), 27);
+    if (cell.getDisplayValue() !== request.expectedClearer) {
+      throw new Error("The cleared-by value has changed. Refresh the records and retry.");
+    }
+    cell.setValue(safeSheetText_(clearer));
+    SpreadsheetApp.flush();
+    return { recordId, clearer };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveRecord_(user, request) {
+  const type = request.recordType;
+  const isExamination = type === "examination";
+  if (!isExamination && type !== "weighbridge") throw new Error("Unsupported record type.");
+  const columns = isExamination ? PORTAL_CONFIG.examinationColumns : PORTAL_CONFIG.weighbridgeColumns;
+  const sheet = getDataSheet_(type);
+  const idColumn = ensureRecordIdColumn_(sheet, columns);
+  let recordId = String(request.recordId || "");
+  const record = request.record || {};
+  const values = Array.from({ length: columns }, (_, index) => safeSheetText_(String(record[`column${index}`] || "")));
+  if (values.some((value) => value.length > 5000)) throw new Error("A record field exceeds the maximum length.");
+  const hasAccreditation = !isExamination && Object.prototype.hasOwnProperty.call(record, "accreditation");
+  if (hasAccreditation && !["Unclassified", "Accredited", "Non-accredited"].includes(record.accreditation)) {
+    throw new Error("Select a valid weigh slip accreditation classification.");
+  }
+  let row;
+  if (recordId) {
+    const found = sheet.getRange(2, idColumn, Math.max(1, sheet.getLastRow() - 1), 1)
+      .createTextFinder(recordId).matchEntireCell(true).findNext();
+    if (!found) throw new Error("The record no longer exists. Refresh and retry.");
+    row = found.getRow();
+  } else {
+    row = Math.max(sheet.getLastRow() + 1, 2);
+  }
+  if (!isExamination) {
+    const previous = recordId ? sheet.getRange(row, 19, 1, 2).getDisplayValues()[0] : ["", ""];
+    const staff = listManualPermitStaff_();
+    ["column18", "column19"].forEach((field, index) => {
+      const selected = String(record[field] || "").trim();
+      if (selected && selected !== previous[index].trim() &&
+          !staff.some((person) => person.name === selected && WEIGHBRIDGE_STAFF_POSITIONS[field].includes(person.position))) {
+        throw new Error(`Select eligible staff for ${field === "column18" ? "Weigh by" : "Released by"}.`);
+      }
+    });
+  }
+  const accreditationColumn = hasAccreditation ? weighbridgeAccreditationColumn_(sheet, true) : 0;
+  sheet.getRange(row, 1, 1, columns).setValues([values]);
+  if (accreditationColumn) sheet.getRange(row, accreditationColumn).setValue(record.accreditation);
+  if (!recordId) {
+    recordId = Utilities.getUuid();
+    sheet.getRange(row, idColumn).setValue(recordId);
+  }
+  return { recordId };
+}
+
+function syncRecords_(user, request) {
+  const type = request.recordType;
+  if (!["examination", "weighbridge"].includes(type)) throw new Error("Unsupported record type.");
+  const changes = request.changes;
+  const deletions = request.deletions;
+  if (!Array.isArray(changes) || !Array.isArray(deletions) || changes.length + deletions.length > 1000) {
+    throw new Error("The requested record update is invalid or too large.");
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another records update is in progress. Please retry.");
+  try {
+    const savedIds = changes.map((change) => saveRecord_(user, {
+      recordType: type,
+      recordId: change.recordId || "",
+      record: change.record
+    }).recordId);
+    deletions.forEach((recordId) => deleteRecord_(user, { recordType: type, recordId }));
+    return { savedIds };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteRecord_(user, request) {
+  const type = request.recordType;
+  if (!["examination", "weighbridge"].includes(type)) throw new Error("Unsupported record type.");
+  const sheet = getDataSheet_(type);
+  const columns = type === "examination" ? PORTAL_CONFIG.examinationColumns : PORTAL_CONFIG.weighbridgeColumns;
+  const idColumn = ensureRecordIdColumn_(sheet, columns);
+  const recordId = String(request.recordId || "");
+  const found = sheet.getRange(2, idColumn, Math.max(1, sheet.getLastRow() - 1), 1)
+    .createTextFinder(recordId).matchEntireCell(true).findNext();
+  if (!found) throw new Error("The record no longer exists. Refresh and retry.");
+  if (type === "weighbridge") {
+    const accreditationColumn = weighbridgeAccreditationColumn_(sheet, false);
+    if (accreditationColumn) sheet.getRange(found.getRow(), accreditationColumn).clearContent();
+  }
+  sheet.getRange(found.getRow(), 1, 1, columns).clearContent();
+  sheet.getRange(found.getRow(), idColumn).clearContent();
+  return { deleted: true };
+}
+
+function saveAccreditations_(user, request) {
+  requireAdministrator_(user);
+  const values = request.accreditations || {};
+  const entries = Object.entries(values).filter(([company, classification]) =>
+    company.trim() && ["Accredited", "Non-accredited"].includes(classification)
+  );
+  const spreadsheet = SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId);
+  const sheet = ensureTab_(spreadsheet, PORTAL_TABS.accreditation, ACCREDITATION_HEADERS);
+  if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).clearContent();
+  if (entries.length) sheet.getRange(2, 1, entries.length, 2).setValues(entries);
+  return { saved: true };
+}
+
+function validExaminationPermit_(number, shipmentType) {
+  const text = String(number || "").trim().toUpperCase();
+  const type = String(shipmentType || "").trim().toUpperCase();
+  if (type === "IMPORT") return /^AFAB\d{6}\d{2}E$|^AFAB-\d{6}-\d{2}I$/.test(text);
+  if (type === "EXPORT") return /^\d{4}P\d{2}[A-Z]{2}E\d{6}$|^P\d{2}-\d{2}-\d{5}I$/.test(text);
+  if (type === "FARM-IN" || type === "FARM-OUT") {
+    const prefix = type === "FARM-IN" ? "PBI" : "PBO";
+    const automated = new RegExp(`^${prefix}-(\\d{2})\\d{9}-(\\d{2})I$`).exec(text);
+    return automated ? automated[1] === automated[2] : new RegExp(`^${prefix}-(?:\\d{6}-\\d{2}E|\\d{4}-\\d{2})$`).test(text);
+  }
+  if (type === "INTRA ZONESALE/TRANSFER") {
+    const automated = /^TN-(\d{4})\d{7}-(\d{2})I$/.exec(text);
+    return automated ? automated[1].slice(-2) === automated[2] : /^\d{2}-\d{4}-TN$/.test(text);
+  }
+  return type === "SCRAP/WASTE DISPOSAL" && /^SWDF-\d{4}-\d{2}$/.test(text);
+}
+
+function submitPublicRequest_(request) {
+  const email = String(request.clientEmail || "").trim();
+  if (!Array.isArray(request.fields)) throw new Error("The request form data is invalid.");
+  const fields = request.fields.map((value) => String(value || "").trim());
+  [5, 6, 11, 12, 13, 19, 21].forEach((index) => {
+    if (fields[index] !== undefined) fields[index] = fields[index].toUpperCase();
+  });
+  if (!Array.isArray(request.permits)) throw new Error("Update the examination request form before submitting.");
+  const permits = request.permits.map((permit) => ({
+    number: String(permit && permit.number || "").trim().toUpperCase(),
+    shipmentType: String(permit && permit.shipmentType || "").trim().toUpperCase()
+  }));
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || fields.length !== PORTAL_CONFIG.examinationColumns) {
+    throw new Error("Enter a valid client email and complete the request form.");
+  }
+  if ([3, 4, 5, 6, 7, 10, 21, 22].some((index) => !fields[index]) || !permits.length ||
+      fields.some((value) => value.length > 5000) || JSON.stringify({ fields, permits }).length > 45000) {
+    throw new Error("Complete the required examination request fields.");
+  }
+  if (permits.some(({ number, shipmentType }) => !validExaminationPermit_(number, shipmentType))) {
+    throw new Error("Enter a valid permit number for each shipment type.");
+  }
+  if (new Set(permits.map(({ number }) => number)).size !== permits.length) {
+    throw new Error("Enter each permit number only once.");
+  }
+  if (!["Yes", "No"].includes(fields[7]) || !["Yes", "No"].includes(fields[10])) {
+    throw new Error("Choose Yes or No for co-load shipment and partial transaction.");
+  }
+  const truckFields = fields.slice(14, 19);
+  if (truckFields.some((value) => value && value !== "1") || truckFields.filter(Boolean).length !== 1) {
+    throw new Error("Choose one valid type of truck.");
+  }
+  const requiresPort = permits.some(({ shipmentType }) => ["IMPORT", "EXPORT"].includes(shipmentType));
+  if (requiresPort && !fields[12]) throw new Error("Select a port of loading for import or export.");
+  if (requiresPort && fields[12].toUpperCase() === "SUBIC" && !fields[13]) throw new Error("Enter the transhipment number for Subic.");
+  if (fields[18] === "1" && !fields[19]) throw new Error("Enter the vessel name.");
+  if (!/^[0-9]+$/.test(fields[20])) throw new Error("Enter a whole number of trucks.");
+  if (!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(fields[22])) throw new Error("Enter a valid request time.");
+  if (!requiresPort) fields[12] = "";
+  if (!requiresPort || fields[12].toUpperCase() !== "SUBIC") fields[13] = "";
+  if (fields[18] !== "1") fields[19] = "";
+  const now = new Date();
+  fields[0] = Utilities.formatDate(now, "Asia/Manila", "yyyy-MM-dd");
+  fields[1] = Utilities.formatDate(now, "Asia/Manila", "HH:mm:ss");
+  const cache = CacheService.getScriptCache();
+  const emailKey = Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    email.toLowerCase(),
+    Utilities.Charset.UTF_8
+  )).replace(/[^a-zA-Z0-9]/g, "").slice(0, 32);
+  const rateKey = `public-request:${emailKey}`;
+  const requestCount = Number(cache.get(rateKey) || 0);
+  if (requestCount >= 5) throw new Error("The request limit was reached. Please try again later.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another request is being submitted. Please try again.");
+  let controlNumber;
+  try {
+    const examinationSheet = getDataSheet_("examination");
+    const idColumn = ensureRecordIdColumn_(examinationSheet, PORTAL_CONFIG.examinationColumns);
+    controlNumber = nextExaminationControlNumber_(examinationSheet);
+    fields[2] = controlNumber;
+    fields[23] = "";
+    fields.fill("", 24, 32);
+    fields[32] = "SUBMITTED";
+    fields[33] = "";
+    if (idColumn <= PORTAL_CONFIG.examinationColumns) throw new Error("The examination record ID column is invalid. Contact the administrator.");
+    const rows = permits.map(({ number, shipmentType }) => {
+      const values = fields.slice();
+      values[8] = shipmentType;
+      values[9] = number;
+      if (!["IMPORT", "EXPORT"].includes(shipmentType)) {
+        values[12] = "";
+        values[13] = "";
+      }
+      const rowValues = values.map(safeSheetText_);
+      while (rowValues.length < idColumn) rowValues.push("");
+      rowValues[idColumn - 1] = Utilities.getUuid();
+      return rowValues;
+    });
+    const row = Math.max(examinationSheet.getLastRow() + 1, 2);
+    [1, 2, 23].forEach((column) => examinationSheet.getRange(row, column, rows.length, 1).setNumberFormat("@"));
+    try {
+      examinationSheet.getRange(row, 1, rows.length, idColumn).setValues(rows);
+      SpreadsheetApp.flush();
+    } catch (error) {
+      Logger.log(`Could not confirm examination request ${controlNumber}: ${error.message}`);
+      throw new Error(`The request may have been saved under ${controlNumber}. Contact EAD before resubmitting.`);
+    }
+
+    try {
+      const requestSheet = ensureTab_(
+        SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+        PORTAL_TABS.requests,
+        REQUEST_HEADERS
+      );
+      requestSheet.appendRow([new Date(), email, JSON.stringify({ fields, permits })]);
+    } catch (error) {
+      Logger.log(`Request ${controlNumber} was saved to the examination worksheet, but its queue log could not be written: ${error.message}`);
+    }
+    try {
+      cache.put(rateKey, String(requestCount + 1), 21600);
+    } catch (error) {
+      Logger.log(`Could not update the rate limit after examination request ${controlNumber}: ${error.message}`);
+      throw new Error(`The request was saved under ${controlNumber}, but could not be fully confirmed. Contact EAD before resubmitting.`);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  let emailSent = true;
+  const emailBody = [
+    "Your examination request has been submitted successfully.",
+    "",
+    `Control number: ${controlNumber}`,
+    `Company: ${fields[3]}`,
+    "Permits:",
+    ...permits.map(({ number, shipmentType }) => `${number} — ${shipmentType}`),
+    "",
+    "Your request is recorded. No EAD staff approval is required for submission.",
+    "Please keep this control number for your records."
+  ].join("\n");
+  try {
+    MailApp.sendEmail({
+      to: email,
+      subject: `Examination request received — ${controlNumber}`,
+      body: emailBody,
+      name: "EAD Examination Request"
+    });
+  } catch (error) {
+    emailSent = false;
+    Logger.log(`Request ${controlNumber} was saved, but its confirmation email to ${email} could not be sent: ${error.message}`);
+  }
+  return { submitted: true, controlNumber, emailSent, requestVersion: 6, permitCount: permits.length };
+}
+
+function nextExaminationControlNumber_(sheet) {
+  const year = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yy");
+  let latestSequence = 0;
+  let sequenceWidth = 5;
+  const lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    sheet.getRange(2, 3, lastRow - 1, 1).getDisplayValues().flat().forEach((value) => {
+      const match = /^ERF-(\d+)-(\d{2})$/i.exec(value.trim());
+      if (!match || match[2] !== year) return;
+      latestSequence = Math.max(latestSequence, Number(match[1]));
+      sequenceWidth = Math.max(sequenceWidth, match[1].length);
+    });
+  }
+  return `ERF-${String(latestSequence + 1).padStart(sequenceWidth, "0")}-${year}`;
+}
+
+function hashPassword_(password, salt) {
+  const pepper = PropertiesService.getScriptProperties().getProperty("PASSWORD_PEPPER");
+  if (!pepper) throw new Error("Run setupPortal after adding a PASSWORD_PEPPER to Script Properties.");
+  let value = `${salt}:${password}:${pepper}`;
+  for (let iteration = 0; iteration < PORTAL_CONFIG.passwordIterations; iteration += 1) {
+    value = Utilities.base64Encode(Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      value,
+      Utilities.Charset.UTF_8
+    ));
+  }
+  return value;
+}
+
+function isValidUsername_(username) {
+  return /^[A-Za-z0-9._-]{3,64}$/.test(username);
+}
+
+function safeSheetText_(value) {
+  return /^[=+\-@]/.test(value) ? `'${value}` : value;
+}
