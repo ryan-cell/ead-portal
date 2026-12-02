@@ -191,7 +191,7 @@ async function createManualPermitPdf(type, values) {
   const fields = [
     ["EAD control number", "controlNumber"], ["Status", "status"],
     ["Applicant name", "clientName"], ["Email", "clientEmail"],
-    ["Authorised Official Name and Signature", "officialNameAndSignature"], ["Contact number", "clientPhone"],
+    ["Authorized Official Name and Signature", "officialNameAndSignature"], ["Contact number", "clientPhone"],
     ["Applicant type", "scope"], ["Application date", "applicationDate"], ["Enterprise", "enterprise"],
     ["Purpose", "purpose"], ["Other purpose", "purposeOther"],
     ["Supplier / shipper / consignee", "supplierOrConsignee"], ["Document reference", "documentReferenceNumber"],

@@ -288,6 +288,9 @@
       renderForm(result.report);
       renderDashboard(result.report, loadedMonth);
       setStatus(`Saved ${loadedMonth} to Google Sheets. Last saved ${updatedAt} by ${updatedBy}.`);
+      if (window.EADStatisticalReport) {
+        window.EADStatisticalReport.refreshYear(loadedMonth.slice(0, 4));
+      }
     } catch (error) {
       if (request === generation) setStatus(`Could not save the monthly report: ${error.message}`, true);
     } finally {

@@ -1,0 +1,53 @@
+.scrap-trader-card { width: min(100%, 1120px); }
+.scrap-trader-fields { display: grid; gap: 16px; }
+.scrap-form-section { min-width: 0; padding: 16px 0; border-top: 1px solid #e8ebf1; }
+.scrap-trader-fields .scrap-form-section:first-child { padding-top: 0; border-top: 0; }
+.scrap-form-section h2 { margin: 0; color: var(--ink); font: 700 15px/1.35 Manrope, sans-serif; }
+.scrap-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+.scrap-section-heading .eyebrow { margin-bottom: 5px; }
+.scrap-section-note { color: var(--muted); font-size: 11px; }
+.scrap-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.scrap-form-grid .request-field { min-width: 0; }
+.scrap-form-grid .request-field.wide { grid-column: 1 / -1; }
+.scrap-check-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 12px; }
+.scrap-check-option { min-width: 0; display: flex; align-items: flex-start; gap: 8px; color: #33415a; font-size: 12px; line-height: 1.45; }
+.scrap-check-option input, .scrap-consent input { flex: 0 0 auto; margin: 2px 0 0; accent-color: #427f68; }
+.scrap-check-section { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; }
+.scrap-check-section legend { margin-bottom: 8px; color: #33415a; font-size: 12px; font-weight: 600; }
+.scrap-requirement-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.scrap-requirement-group-title { grid-column: 1 / -1; margin: 7px 0 0; padding-bottom: 6px; border-bottom: 1px solid #e8ebf1; color: #748197; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.scrap-requirement-row { min-width: 0; min-height: 43px; display: flex; align-items: flex-start; gap: 9px; padding: 8px 9px; border: 1px solid #e5e9ef; border-radius: 6px; background: #fff; color: #46536a; font-size: 11px; line-height: 1.45; }
+.scrap-requirement-row > label:first-child { min-width: 0; display: flex; flex: 1 1 auto; align-items: flex-start; gap: 8px; }
+.scrap-requirement-row input[type="checkbox"] { flex: 0 0 auto; margin: 2px 0 0; accent-color: #427f68; }
+.scrap-expiry-field { width: 150px; flex: 0 0 auto; display: grid; gap: 4px; color: var(--muted); font-size: 9px; }
+.scrap-expiry-field input { min-width: 0; height: 28px; padding: 3px 5px; border: 1px solid #dfe5ef; border-radius: 5px; background: #fff; color: var(--ink); font-size: 10px; }
+.scrap-declaration { margin: 14px 0 0; padding: 13px 15px; border: 1px solid #e5e9ef; border-radius: 7px; }
+.scrap-declaration legend { padding: 0 5px; color: var(--ink); font: 700 13px Manrope, sans-serif; }
+.scrap-declaration p { margin: 2px 0 12px; color: #5f6d80; font-size: 11px; line-height: 1.65; }
+.scrap-consent { display: flex; align-items: flex-start; gap: 8px; color: #33415a; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.scrap-trader-card .submit-request { margin-top: 16px; background: #286d54; }
+.scrap-trader-card .submit-request:hover { background: #205a45; }
+.privacy-notice { margin-top: -3px; background: #f5faf7; border-color: #dcebe2; }
+
+[data-theme="dark"] .scrap-form-section { border-color: #2a3647; }
+[data-theme="dark"] .scrap-form-section h2, [data-theme="dark"] .scrap-check-section legend,
+[data-theme="dark"] .scrap-declaration legend { color: var(--ink); }
+[data-theme="dark"] .scrap-check-option, [data-theme="dark"] .scrap-consent { color: var(--ink); }
+[data-theme="dark"] .scrap-requirement-group-title { border-color: #2a3647; color: var(--muted); }
+[data-theme="dark"] .scrap-requirement-row, [data-theme="dark"] .scrap-declaration { border-color: #2a3647; background: #1a2332; color: var(--ink); }
+[data-theme="dark"] .scrap-expiry-field input { border-color: #2a3647; background: #0f1823; color: var(--ink); }
+[data-theme="dark"] .scrap-declaration p { color: var(--muted); }
+[data-theme="dark"] .privacy-notice { background: #1d342a; border-color: #304d3f; }
+[data-theme="dark"] .scrap-trader-card .submit-request { background: #368568; }
+
+@media (max-width: 760px) {
+  .scrap-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scrap-check-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .scrap-section-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .scrap-form-grid, .scrap-check-grid, .scrap-requirement-list { grid-template-columns: minmax(0, 1fr); }
+  .scrap-form-grid .request-field.wide, .scrap-requirement-group-title { grid-column: auto; }
+  .scrap-declaration { padding: 11px; }
+}

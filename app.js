@@ -66,6 +66,8 @@ let weighbridgeAccreditationStorageError = "";
 let weighbridgeCompanyAccreditations = loadWeighbridgeCompanyAccreditations();
 let manualPermitStorageError = "";
 let manualPermitRecords = loadManualPermitRecords();
+let scrapTraderStorageError = "";
+let scrapTraderRecords = loadScrapTraderRecords();
 let dashboardConnectedDataLoaded = false;
 
 const views = {
@@ -92,6 +94,7 @@ const appScreen = document.querySelector("#app-screen");
 const recordsView = document.querySelector("#records-view");
 const usersView = document.querySelector("#users-view");
 const manualPermitsView = document.querySelector("#manual-permits-view");
+const scrapTraderView = document.querySelector("#scrap-trader-view");
 const examinerScheduleView = document.querySelector("#examiner-schedule-view");
 const statisticalReportView = document.querySelector("#statistical-report-view");
 const overviewView = document.querySelector("#overview-view");
@@ -147,10 +150,11 @@ let editingUser = null;
 let manualPermitStaff = null;
 const previewSessionKey = "ead-preview-session-v1";
 const staffViewKey = "ead-staff-view";
-const staffViews = ["overview", "examinations", "examiner-schedule", "manual-permits", "weighbridge", "statistical-report", "client-faq", "other", "users"];
+const staffViews = ["overview", "examinations", "examiner-schedule", "manual-permits", "scrap-trader", "weighbridge", "statistical-report", "client-faq", "other", "users"];
 let eadSessionToken = readSessionItem("ead-portal-session") || "";
 let authGeneration = 0;
 const examinationClearerPositions = ["Document Examiner I", "Document Examiner II", "Document Examiner III"];
+const manualPermitReviewerPositions = ["Document Assistant", ...examinationClearerPositions];
 const weighbridgeStaffPositions = {
   column18: ["Document Assistant", ...examinationClearerPositions],
   column19: ["Document Examiner II", "Document Examiner III", "Enterprise Services Officer III", "Enterprise Services Officer IV", "Enterprise Services Officer V"]
@@ -369,6 +373,24 @@ function loadManualPermitRecords() {
     manualPermitStorageError = error instanceof Error
       ? error.message
       : "Saved manual permit records could not be read.";
+    return [];
+  }
+}
+
+function loadScrapTraderRecords() {
+  try {
+    const savedRecords = window.localStorage.getItem(window.EAD_SCRAP_TRADER.storageKey);
+    if (savedRecords === null) return [];
+    const parsedRecords = JSON.parse(savedRecords);
+    const valid = Array.isArray(parsedRecords) && parsedRecords.every((record) =>
+      record && typeof record.recordId === "string" &&
+      window.EAD_SCRAP_TRADER.applicationStatuses.includes(record.applicationStatus) &&
+      Array.isArray(record.requirements) && Array.isArray(record.workflow)
+    );
+    if (!valid) throw new Error("Saved scrap trader applications have an invalid format.");
+    return parsedRecords;
+  } catch (error) {
+    scrapTraderStorageError = error instanceof Error ? error.message : "Scrap trader applications could not be read.";
     return [];
   }
 }
@@ -634,18 +656,19 @@ function setView(view) {
   document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
     item.classList.toggle("is-active", item.dataset.view === view);
   });
-  const viewTitles = { overview: "Dashboard", examinations: views.examinations.title, "examiner-schedule": "Examiner Area Assignment", "manual-permits": "Manual Permit Monitoring", weighbridge: views.weighbridge.title, "statistical-report": "Statistical Report", "client-faq": "Client FAQ", other: "Other records", users: "User accounts" };
+  const viewTitles = { overview: "Dashboard", examinations: views.examinations.title, "examiner-schedule": "Examiner Area Assignment", "manual-permits": "Manual Permit Monitoring", "scrap-trader": "Scrap Trader Accreditation", weighbridge: views.weighbridge.title, "statistical-report": "Statistical Report", "client-faq": "Client FAQ", other: "Other records", users: "User accounts" };
   document.querySelector("#breadcrumb-current").textContent = viewTitles[view];
   overviewView.classList.toggle("is-hidden", view !== "overview");
-  recordsView.classList.toggle("is-hidden", view === "overview" || view === "users" || view === "manual-permits" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq");
+  recordsView.classList.toggle("is-hidden", view === "overview" || view === "users" || view === "manual-permits" || view === "scrap-trader" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq");
   usersView.classList.toggle("is-hidden", view !== "users");
   manualPermitsView.classList.toggle("is-hidden", view !== "manual-permits");
+  scrapTraderView.classList.toggle("is-hidden", view !== "scrap-trader");
   examinerScheduleView.classList.toggle("is-hidden", view !== "examiner-schedule");
   statisticalReportView.classList.toggle("is-hidden", view !== "statistical-report");
   document.querySelector("#client-faq-view").classList.toggle("is-hidden", view !== "client-faq");
   document.querySelector("#sidebar").classList.remove("is-open");
 
-  if (view === "overview" || view === "users" || view === "manual-permits" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq") {
+  if (view === "overview" || view === "users" || view === "manual-permits" || view === "scrap-trader" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq") {
     if (view === "overview") {
       renderOverviewMetrics();
       renderDashboardCharts();
@@ -653,13 +676,14 @@ function setView(view) {
     }
     if (view === "users") renderUsers();
     if (view === "manual-permits") renderManualPermits();
+    if (view === "scrap-trader") renderScrapTraderMonitoring();
     if (view === "examiner-schedule") renderExaminerSchedule();
     if (view === "client-faq") {
       if (window.EADFaqAdmin) window.EADFaqAdmin.load();
       else document.querySelector("#client-faq-status").textContent = "FAQ management could not be loaded. Check that the FAQ scripts are available.";
     }
     if (view === "statistical-report") {
-      document.querySelector("#preview-label").textContent = "Historical snapshot";
+      document.querySelector("#preview-label").textContent = "October 2026 report";
       if (window.EADStatisticalReport) window.EADStatisticalReport.render();
       else {
         const error = document.querySelector("#stat-report-error");
@@ -853,6 +877,19 @@ function getFilteredMonitoringRecords() {
   );
 }
 
+const recordActionIcons = Object.freeze({
+  print: '<svg class="record-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/><path d="M18 12h.01"/></svg>',
+  view: '<svg class="record-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
+  review: '<svg class="record-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h7"/><path d="M14 2v6h6"/><path d="M14 2l6 6"/><path d="M8 13h5M8 17h3"/><circle cx="18" cy="18" r="3"/><path d="m17 18 1 1 2-2"/></svg>',
+  edit: '<svg class="record-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>',
+  delete: '<svg class="record-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>'
+});
+
+function renderIconActionButton(action, label, dataAttributes, isDanger = false) {
+  const style = isDanger ? "button-danger" : "button-outline";
+  return `<button class="button ${style} icon-action-button" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${dataAttributes}>${recordActionIcons[action]}</button>`;
+}
+
 function renderRecords() {
   if (!views[currentView]) return;
   const config = views[currentView];
@@ -881,7 +918,7 @@ function renderRecords() {
   const clearerOptions = currentView === "examinations" ? getEligibleStaffByPositions(examinationClearerPositions) : [];
   recordsTable.querySelector("thead").innerHTML = `<tr>${displayColumns.map(([, label], index) => `<th scope="col">${escapeHtml(label || `Column ${String.fromCharCode(65 + index)} (unnamed)` )}</th>`).join("")}${hasRecordActions ? "<th scope=\"col\" class=\"record-actions-heading\">Actions</th>" : ""}</tr>`;
   recordsTable.querySelector("tbody").innerHTML = pageRecords.length
-    ? pageRecords.map((record) => `<tr>${displayColumns.map(([key]) => `<td>${key === "status" || (currentView === "examinations" && key === "column32") ? monitoringStatusMarkup(record[key]) : escapeHtml(record[key])}</td>`).join("")}${hasRecordActions ? `<td class="record-actions">${currentView === "examinations" ? `${renderRecordStatusSelect(record, statusOptions)}${renderExaminationClearerSelect(record, clearerOptions)}<button class="button button-outline" type="button" data-record-action="view" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}">View</button>` : `<button class="button button-outline" type="button" data-record-action="print" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}">Print slip</button>`}<button class="button button-outline" type="button" data-record-action="edit" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}">Edit</button><button class="button button-danger" type="button" data-record-action="delete" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}">Delete</button></td>` : ""}</tr>`).join("")
+    ? pageRecords.map((record) => `<tr>${displayColumns.map(([key]) => `<td>${key === "status" || (currentView === "examinations" && key === "column32") ? monitoringStatusMarkup(record[key]) : escapeHtml(record[key])}</td>`).join("")}${hasRecordActions ? `<td class="record-actions">${currentView === "examinations" ? `${renderRecordStatusSelect(record, statusOptions)}${renderExaminationClearerSelect(record, clearerOptions)}${renderIconActionButton("view", "View record", `data-record-action="view" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}` : renderIconActionButton("print", "Print slip", `data-record-action="print" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("edit", "Edit record", `data-record-action="edit" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("delete", "Delete record", `data-record-action="delete" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`, true)}</td>` : ""}</tr>`).join("")
     : `<tr><td class="empty-cell" colspan="${config.columns.length + (hasRecordActions ? 1 : 0)}">No matching records found.</td></tr>`;
   document.querySelector("#record-count").textContent = `${filtered.length} ${filtered.length === 1 ? "record" : "records"}`;
   const range = currentMonitoringRange();
@@ -1194,13 +1231,11 @@ function renderOverviewMetrics() {
   const completed = examinations.filter((record) => String(record.column32 || "").trim().toUpperCase() === "COMPLETED").length;
   const controls = examinations.map((record) => String(record.column2 || "").trim().toUpperCase());
   const tareOut = slips.filter((record) => String(record.column13 || "").trim()).length;
-  let missingWeight = 0;
-  const netWeightKg = slips.reduce((total, record) => {
+  const missingWeight = slips.filter((record) => {
     const text = String(record.column14 ?? "").trim();
     const weight = Number(text);
-    if (!text || !Number.isFinite(weight)) { missingWeight += 1; return total; }
-    return total + weight;
-  }, 0);
+    return !text || !Number.isFinite(weight);
+  }).length;
   const completionRate = examinations.length ? Math.round((completed / examinations.length) * 1000) / 10 : 0;
   const pending = permits.filter((record) => record.status === "Pending Staff Review").length;
   const setCount = (selector, count) => { document.querySelector(selector).textContent = count.toLocaleString(); };
@@ -1209,10 +1244,6 @@ function renderOverviewMetrics() {
   setCount("#overview-permits", permits.length);
   setCount("#overview-permits-pending", pending);
   setCount("#overview-trips", slips.length);
-  const cargo = slips.length && missingWeight === slips.length
-    ? "—"
-    : (netWeightKg / 1000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  document.querySelector("#overview-cargo").innerHTML = `${cargo} <small>MT</small>`;
   setCount("#overview-completed", completed);
   document.querySelector("#overview-completed-rate").textContent = `${completionRate}%`;
   setCount("#overview-requests", new Set(controls.filter(Boolean)).size);
@@ -1258,6 +1289,7 @@ const chartPeriods = {
   annual: { count: 1, label: "Annual totals in the reporting period", format: (year) => String(year) }
 };
 let selectedChartPeriod = "monthly";
+let selectedDashboardAnalytics = "examinations";
 
 function getSnapshotRows(records, dateKey, valueKey = null) {
   const range = dashboardRange();
@@ -1347,24 +1379,102 @@ function renderBarChart() {
     return `<rect x="${x}" y="${y}" width="${barWidth}" height="${Math.max(0, barHeight)}" rx="3" fill="#5277e4"><title>${escapeHtml(item.label)}: ${escapeHtml(label)}</title></rect><text x="${x + barWidth / 2}" y="${height - 15}" text-anchor="middle" class="chart-axis-label">${escapeHtml(item.label)}</text>`;
   }).join("");
   const unit = metric === "cargo" ? "MT" : "records";
-  const metricLabel = { examinations: "Examination rows", permits: "Manual permits", trips: "Weighbridge slips", cargo: "Net cargo in metric tons" }[metric];
+  const metricLabel = chartMetricLabel(metric);
   const accessibleSummary = `${title}. ${metricLabel}. ${series.map((item) => `${item.label}: ${item.value.toLocaleString()}`).join("; ")} ${unit}.`;
   document.querySelector("#bar-chart").innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(accessibleSummary)}"><title>${escapeHtml(accessibleSummary)}</title>${grid}${bars}</svg>`;
+}
+
+function chartMetricLabel(metric) {
+  return {
+    examinations: "Examination rows",
+    permits: "Manual permits",
+    trips: "Weighbridge slips",
+    cargo: "Net cargo in metric tons"
+  }[metric] || "Records";
+}
+
+function renderLineChart() {
+  const period = selectedChartPeriod;
+  const metric = document.querySelector("#chart-metric").value;
+  const series = getChartSeries(period, metric);
+  const title = chartPeriods[period].label;
+  const metricLabel = chartMetricLabel(metric);
+  document.querySelector("#analytics-line-chart-subtitle").textContent = `${metricLabel} · ${title}`;
+  if (!series.length) {
+    document.querySelector("#dashboard-line-chart").innerHTML = '<p class="dashboard-empty">No dated data for this measure and period.</p>';
+    return;
+  }
+  const width = Math.max(520, series.length * 52);
+  const height = 228;
+  const left = 44;
+  const right = 10;
+  const top = 14;
+  const bottom = 42;
+  const chartHeight = height - top - bottom;
+  const chartWidth = width - left - right;
+  const maxValue = Math.max(1, ...series.map((item) => item.value));
+  const axisStep = metric === "cargo" ? 100 : 10;
+  const axisMax = Math.ceil(maxValue / axisStep) * axisStep || 1;
+  const ticks = 4;
+  const grid = Array.from({ length: ticks + 1 }, (_, index) => {
+    const y = top + (chartHeight / ticks) * index;
+    const value = axisMax - (axisMax / ticks) * index;
+    return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" class="chart-gridline"/><text x="${left - 7}" y="${y + 3}" text-anchor="end" class="chart-axis-label">${escapeHtml(value.toLocaleString("en-US", { maximumFractionDigits: 1 }))}</text>`;
+  }).join("");
+  const slot = chartWidth / Math.max(1, series.length);
+  const points = series.map((item, index) => ({
+    x: left + slot * index + slot / 2,
+    y: top + chartHeight - (item.value / axisMax) * chartHeight
+  }));
+  const line = `<polyline class="dashboard-chart-line" points="${points.map(({ x, y }) => `${x},${y}`).join(" ")}" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const markers = series.map((item, index) => {
+    const { x, y } = points[index];
+    const value = item.value.toLocaleString("en-US", { maximumFractionDigits: metric === "cargo" ? 1 : 0 });
+    return `<circle class="dashboard-chart-point" cx="${x}" cy="${y}" r="3.5"><title>${escapeHtml(item.label)}: ${escapeHtml(value)}</title></circle><text x="${x}" y="${height - 15}" text-anchor="middle" class="chart-axis-label">${escapeHtml(item.label)}</text>`;
+  }).join("");
+  const unit = metric === "cargo" ? "metric tons" : "records";
+  const accessibleSummary = `${title}. ${metricLabel}. ${series.map((item) => `${item.label}: ${item.value.toLocaleString()}`).join("; ")} ${unit}.`;
+  document.querySelector("#dashboard-line-chart").innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(accessibleSummary)}"><title>${escapeHtml(accessibleSummary)}</title>${grid}${line}${markers}</svg>`;
+}
+
+function weighbridgeDataStatus(record) {
+  const tareOut = String(record.column13 || "").trim();
+  const netWeightText = String(record.column14 ?? "").trim();
+  if (!tareOut) return "Missing tare-out";
+  if (!netWeightText || !Number.isFinite(Number(netWeightText))) return "Missing/invalid net weight";
+  return "Complete";
 }
 
 function renderStatusPie() {
   const statusCounts = new Map();
   const range = dashboardRange();
-  fabSheetRecords.filter((record) => monitoringDateInRange(record.column0, range)).forEach((record) => {
-    const status = record.column32.trim() || "Unspecified";
+  const permitsMode = selectedDashboardAnalytics === "permits";
+  const weighbridgeMode = selectedDashboardAnalytics === "weighbridge";
+  const records = permitsMode
+    ? manualPermitRecords.filter((record) => monitoringDateInRange(record.applicationDate, range))
+    : weighbridgeMode
+    ? weighbridgeSheetRecords.filter((record) => monitoringDateInRange(record.column0, range))
+    : fabSheetRecords.filter((record) => monitoringDateInRange(record.column0, range));
+  const subject = permitsMode ? "Manual permit" : weighbridgeMode ? "Weighbridge" : "Examination";
+  const statusLabel = weighbridgeMode ? "data status" : "status";
+  const recordLabel = permitsMode ? "applications" : weighbridgeMode ? "slips" : "rows";
+  document.querySelector("#analytics-status-title").textContent = `${subject} ${statusLabel} (pie chart)`;
+  document.querySelector("#analytics-status-subtitle").textContent =
+    `${recordLabel.charAt(0).toUpperCase()}${recordLabel.slice(1)} in the selected reporting period`;
+  records.forEach((record) => {
+    const status = permitsMode
+      ? String(record.status || "").trim() || "Unspecified"
+      : weighbridgeMode ? weighbridgeDataStatus(record)
+      : String(record.column32 || "").trim() || "Unspecified";
     statusCounts.set(status, (statusCounts.get(status) || 0) + 1);
   });
   const entries = [...statusCounts.entries()].sort((a, b) => b[1] - a[1]);
   const total = entries.reduce((sum, [, count]) => sum + count, 0);
   if (!total) {
     document.querySelector("#status-pie").style.background = "var(--line)";
-    document.querySelector("#status-pie").setAttribute("aria-label", "No examination records in this period.");
-    document.querySelector("#status-legend").innerHTML = '<p class="dashboard-empty">No examination records in this period.</p>';
+    const emptyMessage = `No ${subject.toLowerCase()} ${permitsMode ? "applications" : weighbridgeMode ? "slips" : "records"} in this period.`;
+    document.querySelector("#status-pie").setAttribute("aria-label", emptyMessage);
+    document.querySelector("#status-legend").innerHTML = `<p class="dashboard-empty">${escapeHtml(emptyMessage)}</p>`;
     return;
   }
   let offset = 0;
@@ -1374,16 +1484,89 @@ function renderStatusPie() {
     return `${chartColors[index % chartColors.length]} ${start}% ${offset}%`;
   });
   document.querySelector("#status-pie").style.background = `conic-gradient(${segments.join(", ")})`;
-  document.querySelector("#status-pie").setAttribute("aria-label", `Examination status breakdown: ${entries.map(([label, count]) => `${label}, ${count}`).join("; ")}`);
+  document.querySelector("#status-pie").setAttribute("aria-label", `${subject} status breakdown: ${entries.map(([label, count]) => `${label}, ${count}`).join("; ")}`);
   document.querySelector("#status-legend").innerHTML = entries.map(([label, count], index) => {
     const percentage = (count / total) * 100;
     return `<div class="pie-legend-item"><span class="pie-swatch" style="--swatch-color:${chartColors[index % chartColors.length]}"></span><span class="pie-legend-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span><strong>${count.toLocaleString()} · ${percentage.toFixed(1)}%</strong></div>`;
   }).join("");
 }
 
+function renderDashboardBreakdowns() {
+  const range = dashboardRange();
+  const permitsMode = selectedDashboardAnalytics === "permits";
+  const weighbridgeMode = selectedDashboardAnalytics === "weighbridge";
+  const records = permitsMode
+    ? manualPermitRecords.filter((record) => monitoringDateInRange(record.applicationDate, range))
+    : weighbridgeMode
+    ? weighbridgeSheetRecords.filter((record) => monitoringDateInRange(record.column0, range))
+    : fabSheetRecords.filter((record) => monitoringDateInRange(record.column0, range));
+  const categoryCounts = new Map();
+  const statusCounts = new Map();
+  let missingCategoryCount = 0;
+  records.forEach((record) => {
+    const category = String(permitsMode ? record.permitType || "" : weighbridgeMode ? record.column6 || "" : record.column3 || "").trim();
+    if (category) {
+      const key = category.toLowerCase();
+      const entry = categoryCounts.get(key) || { name: category, count: 0 };
+      entry.count += 1;
+      categoryCounts.set(key, entry);
+    } else {
+      missingCategoryCount += 1;
+    }
+    const status = permitsMode
+      ? String(record.status || "").trim() || "Unspecified"
+      : weighbridgeMode ? weighbridgeDataStatus(record)
+      : String(record.column32 || "").trim() || "Unspecified";
+    statusCounts.set(status, (statusCounts.get(status) || 0) + 1);
+  });
+  const categories = [...categoryCounts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  if (missingCategoryCount) categories.push({
+    name: permitsMode ? "Permit type not specified" : "Company not specified",
+    count: missingCategoryCount
+  });
+  const statuses = [...statusCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const subject = permitsMode ? "manual permit applications" : weighbridgeMode ? "weighbridge slips" : "examination entries";
+  const categoryPlural = permitsMode ? "permit types" : "companies";
+  const recordPlural = permitsMode ? "applications" : weighbridgeMode ? "slips" : "entries";
+  document.querySelector("#dashboard-analytics-title").textContent =
+    permitsMode ? "Manual permit analytics" : weighbridgeMode ? "Weighbridge analytics" : "Examination analytics";
+  document.querySelector("#dashboard-analytics-period").textContent =
+    `${monitoringPeriodDescription(range)} · Counts reflect ${subject} in this period.`;
+  document.querySelector("#analytics-category-title").textContent =
+    permitsMode ? "Applications by permit type" : weighbridgeMode ? "Slips by company" : "Entries by company";
+  document.querySelector("#analytics-category-column").textContent = permitsMode ? "Permit type" : "Company";
+  document.querySelector("#analytics-category-table").setAttribute("aria-label",
+    permitsMode ? "Manual permit applications by permit type" :
+      weighbridgeMode ? "Weighbridge slips by company" : "Examination entries by company");
+  document.querySelector("#analytics-category-summary").textContent =
+    `${categoryCounts.size.toLocaleString()} ${categoryPlural} · ${records.length.toLocaleString()} ${recordPlural}`;
+  document.querySelector("#analytics-category-counts").innerHTML = categories.length
+    ? categories.map(({ name, count }) => `<tr><td>${escapeHtml(name)}</td><td>${count.toLocaleString()}</td></tr>`).join("")
+    : `<tr><td class="empty-cell" colspan="2">No ${subject} in this period.</td></tr>`;
+  document.querySelector("#analytics-status-summary").textContent =
+    `${records.length.toLocaleString()} ${recordPlural} across ${statuses.length.toLocaleString()} ${weighbridgeMode ? "data statuses" : "statuses"}`;
+  document.querySelector("#analytics-status-table-title").textContent =
+    permitsMode ? "Applications by status" : weighbridgeMode ? "Slips by data status" : "Entries by status";
+  document.querySelector("#analytics-status-table").setAttribute("aria-label",
+    `${permitsMode ? "Manual permit applications" : weighbridgeMode ? "Weighbridge slips" : "Examination entries"} by ${weighbridgeMode ? "data status" : "status"}`);
+  document.querySelector("#analytics-status-counts").innerHTML = statuses.length
+    ? statuses.map(([status, count]) => `<tr><td>${escapeHtml(status)}</td><td>${count.toLocaleString()}</td></tr>`).join("")
+    : `<tr><td class="empty-cell" colspan="2">No ${subject} in this period.</td></tr>`;
+}
+
 function renderDashboardCharts() {
   renderBarChart();
+  renderLineChart();
   renderStatusPie();
+  renderDashboardBreakdowns();
+}
+
+function openDashboardAnalytics(mode) {
+  selectedDashboardAnalytics = mode;
+  document.querySelector("#chart-metric").value =
+    mode === "permits" ? "permits" : mode === "weighbridge" ? "trips" : "examinations";
+  renderDashboardCharts();
+  document.querySelector("#dashboard-analytics").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function renderUsers() {
@@ -1392,14 +1575,26 @@ function renderUsers() {
     [user.name, user.username || "", user.email, user.position, user.status].some((value) => value.toLowerCase().includes(query))
   );
   document.querySelector("#users-table tbody").innerHTML = filtered.length
-    ? filtered.map((user) => `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username || "Not set")}</td><td>${escapeHtml(user.position)}</td><td>${statusMarkup(user.status)}</td><td>${escapeHtml(user.created)}</td><td><button class="button button-outline user-row-action" type="button" data-edit-user="${users.indexOf(user)}">${user.status === "Pending setup" ? "Set up" : "Edit"}</button></td></tr>`).join("")
+    ? filtered.map((user) => {
+      const index = users.indexOf(user);
+      const editButton = user.status === "Pending setup"
+        ? `<button class="button button-outline user-row-action" type="button" data-edit-user="${index}">Set up</button>`
+        : renderIconActionButton("edit", "Edit user", `data-edit-user="${index}"`);
+      return `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.username || "Not set")}</td><td>${escapeHtml(user.position)}</td><td>${statusMarkup(user.status)}</td><td>${escapeHtml(user.created)}</td><td><div class="user-row-actions">${editButton}${renderIconActionButton("delete", "Delete user", `data-delete-user="${index}"`, true)}</div></td></tr>`;
+    }).join("")
     : `<tr><td class="empty-cell" colspan="6">No matching users found.</td></tr>`;
   document.querySelector("#user-count").textContent = `${filtered.length} ${filtered.length === 1 ? "user" : "users"}`;
   document.querySelector("#user-table-summary").textContent = `Showing ${filtered.length} of ${users.length} sample users`;
 }
 
 const manualPermitIssuedFilter = "__issued_completed__";
-const manualPermitIssuedStatuses = ["Issued", "Completed", "Approved"];
+const manualPermitIssuedStatuses = ["Issued", "Completed"];
+const manualPermitSummaryStatuses = {
+  review: "Pending Staff Review",
+  approved: "Approved",
+  rejected: "Rejected",
+  amended: "Returned"
+};
 
 function buildManualPermitFilters() {
   const config = window.EAD_MANUAL_PERMIT;
@@ -1427,10 +1622,14 @@ function renderManualPermits() {
   const range = manualPermitMonitoringRange();
   const periodRecords = manualPermitRecords.filter((record) => monitoringDateInRange(record.applicationDate, range));
   const pendingCount = periodRecords.filter((record) => record.status === "Pending Staff Review").length;
-  const issuedCount = periodRecords.filter((record) => manualPermitIssuedStatuses.includes(record.status)).length;
+  const approvedCount = periodRecords.filter((record) => record.status === "Approved").length;
+  const rejectedCount = periodRecords.filter((record) => record.status === "Rejected").length;
+  const amendedCount = periodRecords.filter((record) => record.status === "Returned").length;
   document.querySelector("#manual-permit-total").textContent = periodRecords.length.toLocaleString();
   document.querySelector("#manual-permit-pending").textContent = pendingCount.toLocaleString();
-  document.querySelector("#manual-permit-issued").textContent = issuedCount.toLocaleString();
+  document.querySelector("#manual-permit-approved").textContent = approvedCount.toLocaleString();
+  document.querySelector("#manual-permit-rejected").textContent = rejectedCount.toLocaleString();
+  document.querySelector("#manual-permit-amended").textContent = amendedCount.toLocaleString();
   const typeCounts = new Map(window.EAD_MANUAL_PERMIT.permitTypes.map((type) => [type, 0]));
   periodRecords.forEach(({ permitType }) => {
     if (typeCounts.has(permitType)) typeCounts.set(permitType, typeCounts.get(permitType) + 1);
@@ -1445,9 +1644,8 @@ function renderManualPermits() {
     const filter = button.dataset.manualPermitSummary;
     const selected = !search && (
       filter === "all" ? !typeFilter && !statusFilter :
-      filter === "review" ? !typeFilter && statusFilter === "Pending Staff Review" :
-      filter === "issued" ? !typeFilter && statusFilter === manualPermitIssuedFilter :
-      !statusFilter && typeFilter === button.dataset.permitType
+      filter === "type" ? !statusFilter && typeFilter === button.dataset.permitType :
+      !typeFilter && statusFilter === manualPermitSummaryStatuses[filter]
     );
     button.setAttribute("aria-pressed", String(selected));
   });
@@ -1469,9 +1667,11 @@ function renderManualPermits() {
         <td>${monitoringStatusMarkup(record.status)}</td>
         <td>${escapeHtml(record.validUntil || "—")}</td>
         <td class="record-actions">
-          <button class="button button-outline" type="button" data-manual-permit-action="view" data-record-id="${escapeHtml(record.recordId)}">View</button>
-          <button class="button button-outline" type="button" data-manual-permit-action="${record.status === "Pending Staff Review" ? "process" : "edit"}" data-record-id="${escapeHtml(record.recordId)}">${record.status === "Pending Staff Review" ? "Review" : "Edit"}</button>
-          <button class="button button-danger" type="button" data-manual-permit-action="delete" data-record-id="${escapeHtml(record.recordId)}">Delete</button>
+          ${renderIconActionButton("view", "View application", `data-manual-permit-action="view" data-record-id="${escapeHtml(record.recordId)}"`)}
+          ${record.status === "Pending Staff Review"
+            ? renderIconActionButton("review", "Review application", `data-manual-permit-action="process" data-record-id="${escapeHtml(record.recordId)}"`)
+            : renderIconActionButton("edit", "Edit application", `data-manual-permit-action="edit" data-record-id="${escapeHtml(record.recordId)}"`)}
+          ${renderIconActionButton("delete", "Delete application", `data-manual-permit-action="delete" data-record-id="${escapeHtml(record.recordId)}"`, true)}
         </td>
       </tr>`).join("")
     : `<tr><td class="empty-cell" colspan="8">No manual permit applications or records found.</td></tr>`;
@@ -1487,7 +1687,7 @@ function exportManualPermits() {
     ["scope", "Applicant type"],
     ["clientName", "Client name"],
     ["clientEmail", "Client email"],
-    ["officialNameAndSignature", "Authorised Official Name and Signature"],
+    ["officialNameAndSignature", "Authorized Official Name and Signature"],
     ["clientPhone", "Client phone"],
     ["controlNumber", "EAD control number"],
     ["enterprise", "Enterprise"],
@@ -1587,8 +1787,8 @@ function renderExaminerSchedule() {
       <td>${escapeHtml(record.assignedAreas.join(", "))}</td>
       <td><span class="examiner-duty-status ${record.dutyStatus === "On Leave" ? "is-leave" : record.dutyStatus === "Reliever" ? "is-reliever" : ""}">${escapeHtml(record.dutyStatus)}</span></td>
       <td class="record-actions">
-        <button class="button button-outline" type="button" data-examiner-schedule-action="edit" data-record-id="${escapeHtml(record.recordId)}">Edit</button>
-        <button class="button button-danger" type="button" data-examiner-schedule-action="delete" data-record-id="${escapeHtml(record.recordId)}">Delete</button>
+        ${renderIconActionButton("edit", "Edit assignment", `data-examiner-schedule-action="edit" data-record-id="${escapeHtml(record.recordId)}"`)}
+        ${renderIconActionButton("delete", "Delete assignment", `data-examiner-schedule-action="delete" data-record-id="${escapeHtml(record.recordId)}"`, true)}
       </td>
     </tr>`).join("")
     : `<tr><td class="empty-cell" colspan="6">No examiner schedule assignments found.</td></tr>`;
@@ -1808,6 +2008,9 @@ async function loadConnectedPortalData(generation = authGeneration) {
   if (!Array.isArray(data.manualPermits?.records)) {
     throw new Error("The Apps Script backend must be updated to support manual permit monitoring.");
   }
+  if (!Array.isArray(data.scrapTraderAccreditation?.records)) {
+    throw new Error("The Apps Script backend must be updated to support Scrap Trader Accreditation monitoring.");
+  }
   if (!Array.isArray(data.manualPermitStaff) || data.manualPermitStaff.some((staff) =>
     !staff || typeof staff.name !== "string" || typeof staff.position !== "string")) {
     throw new Error("The Apps Script backend must be updated to provide eligible manual permit staff.");
@@ -1828,6 +2031,7 @@ async function loadConnectedPortalData(generation = authGeneration) {
   publicExaminerScheduleSource = "Published EAD schedule";
   renderPublicExaminerSchedule();
   manualPermitRecords = data.manualPermits.records;
+  scrapTraderRecords = data.scrapTraderAccreditation.records;
   dashboardConnectedDataLoaded = true;
   manualPermitStaff = data.manualPermitStaff;
   weighbridgeCompanyAccreditations = data.accreditations || {};
@@ -1968,14 +2172,64 @@ document.querySelector("#manual-permit-period-filter").addEventListener("change"
 document.querySelector("#manual-permit-month-filter").addEventListener("change", renderManualPermits);
 document.querySelector("#manual-permit-type-filter").addEventListener("change", renderManualPermits);
 document.querySelector("#manual-permit-status-filter").addEventListener("change", renderManualPermits);
+document.querySelector("#scrap-trader-status-filter").innerHTML =
+  `<option value="">All statuses</option>${window.EAD_SCRAP_TRADER.applicationStatuses.map((status) => `<option value="${escapeHtml(status)}">${escapeHtml(status)}</option>`).join("")}`;
+document.querySelector("#scrap-trader-search").addEventListener("input", renderScrapTraderMonitoring);
+document.querySelector("#scrap-trader-status-filter").addEventListener("change", renderScrapTraderMonitoring);
+document.querySelector("#scrap-trader-type-filter").addEventListener("change", renderScrapTraderMonitoring);
+document.querySelector("#scrap-trader-export").addEventListener("click", exportScrapTraderRecords);
+document.querySelector("#scrap-trader-add").addEventListener("click", () => openScrapTraderModal());
+document.querySelector("#scrap-trader-table tbody").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-scrap-trader-action]");
+  if (!button) return;
+  const record = scrapTraderRecords.find((item) => item.recordId === button.dataset.recordId);
+  if (!record) return;
+  if (button.dataset.scrapTraderAction === "print") openScrapTraderPrintView(record);
+  if (button.dataset.scrapTraderAction === "edit") openScrapTraderModal(record);
+  if (button.dataset.scrapTraderAction === "delete") deleteScrapTraderApplication(record);
+});
+document.querySelector("#scrap-trader-print-close").addEventListener("click", closeScrapTraderPrintView);
+document.querySelector("#scrap-trader-print-modal").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeScrapTraderPrintView();
+});
+document.querySelector("#scrap-trader-pdf-download").addEventListener("click", () => {
+  if (!scrapTraderPdfUrl) return;
+  const link = document.createElement("a");
+  link.href = scrapTraderPdfUrl;
+  link.download = `${String(scrapTraderPdfApplicationNumber || "scrap-trader-accreditation").replace(/[^A-Za-z0-9_-]+/g, "-")}.pdf`;
+  link.click();
+});
+document.querySelector("#scrap-trader-staff-form").addEventListener("submit", saveScrapTraderApplication);
+document.querySelector("#scrap-trader-delete").addEventListener("click", () => deleteScrapTraderApplication());
+document.querySelector("#scrap-trader-modal-close").addEventListener("click", closeScrapTraderModal);
+document.querySelector("#scrap-trader-cancel").addEventListener("click", closeScrapTraderModal);
+document.querySelector("#scrap-trader-modal").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeScrapTraderModal();
+});
+document.querySelector("#scrap-trader-staff-form").addEventListener("change", (event) => {
+  if (["ownershipType", "applicationType", "hazardousWaste", "tsdFacility", "environmentalClearanceDate"].includes(event.target.name)) {
+    const form = event.currentTarget;
+    const record = Object.fromEntries(window.EAD_SCRAP_TRADER.fields.map((field) => {
+      const control = form.elements.namedItem(field.name);
+      return [field.name, field.type === "checkbox" ? control.checked : field.type === "checkboxes" ? [...form.querySelectorAll(`input[name="${field.name}"]:checked`)].map((input) => input.value) : control.value];
+    }));
+    window.EAD_SCRAP_TRADER.requirements.forEach((requirement) => {
+      const row = form.querySelector(`[data-admin-requirement="${requirement.id}"]`);
+      const status = row.querySelector(`[name="requirement_${requirement.id}_status"]`);
+      const applicable = isScrapTraderRequirementApplicable(requirement, record);
+      row.hidden = !applicable;
+      if (!applicable) status.value = "Not Applicable";
+      else if (status.value === "Not Applicable") status.value = "Pending";
+    });
+  }
+});
 manualPermitsView.addEventListener("click", (event) => {
   const button = event.target.closest("[data-manual-permit-summary]");
   if (!button) return;
   const filter = button.dataset.manualPermitSummary;
   document.querySelector("#manual-permit-search").value = "";
   document.querySelector("#manual-permit-type-filter").value = filter === "type" ? button.dataset.permitType : "";
-  document.querySelector("#manual-permit-status-filter").value = filter === "review" ? "Pending Staff Review"
-    : filter === "issued" ? manualPermitIssuedFilter : "";
+  document.querySelector("#manual-permit-status-filter").value = manualPermitSummaryStatuses[filter] || "";
   renderManualPermits();
 });
 document.querySelector("#manual-permit-export").addEventListener("click", exportManualPermits);
@@ -2045,6 +2299,423 @@ function openLocalManualPermitPhoto(event) {
     showToast(`Could not open application photo: ${error.message}`);
   }
 }
+
+  function scrapTraderRequirementStatus(record, id) {
+    return record.requirements?.find((requirement) => requirement.id === id) || {
+      id,
+      status: "Pending",
+      dateSubmitted: "",
+      validUntil: "",
+      remarks: ""
+    };
+  }
+
+  function isScrapTraderRequirementApplicable(requirement, record) {
+    if (requirement.conditional === "corporation") return record.ownershipType === "Corporation";
+    if (requirement.conditional === "renewal") return record.applicationType === "Renewal";
+    if (requirement.conditional === "hazardousWaste") return Boolean(record.hazardousWaste);
+    if (requirement.conditional === "tsdFacility") return Boolean(record.tsdFacility);
+    if (requirement.conditional === "oldEnvironmentalClearance") {
+      if (!record.environmentalClearanceDate) return false;
+      const cutoff = new Date();
+      cutoff.setFullYear(cutoff.getFullYear() - 1);
+      return new Date(`${record.environmentalClearanceDate}T00:00:00`) < cutoff;
+    }
+    return true;
+  }
+
+  function scrapTraderRequirementSummary(record) {
+    const applicable = (record.requirements || []).filter((requirement) => requirement.status !== "Not Applicable");
+    const submitted = applicable.filter((requirement) => requirement.status === "Submitted");
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    let expiring = 0;
+    let expired = 0;
+    submitted.forEach((requirement) => {
+      if (!requirement.validUntil) return;
+      const remainingDays = Math.floor((Date.parse(`${requirement.validUntil}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+      if (remainingDays < 0) expired += 1;
+      else if (remainingDays <= 30) expiring += 1;
+    });
+    const label = !submitted.length
+      ? "No Docs Logged"
+      : `${submitted.length} of ${applicable.length} submitted${expiring ? ` · ${expiring} expiring` : ""}${expired ? ` · ${expired} expired` : ""}`;
+    return { applicable: applicable.length, submitted: submitted.length, expiring, expired, label };
+  }
+
+  function scrapTraderCurrentStage(record) {
+    const activeStage = (record.workflow || []).find((stage) => stage.status !== "Completed");
+    return activeStage ? activeStage.stage : "Certificate Released";
+  }
+
+  function scrapTraderDateTimeInput(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+
+  function scrapTraderStatusMarkup(status) {
+    const color = status === "COMPLETED" ? "completed" :
+      status === "REJECTED" ? "rejected" :
+        ["PENDING REQUIREMENTS", "FOR REVIEW", "FOR EVALUATION"].includes(status) ? "pending" : "progress";
+    return `<span class="scrap-trader-status ${color}">${escapeHtml(status || "—")}</span>`;
+  }
+
+  function getFilteredScrapTraderRecords() {
+    const query = document.querySelector("#scrap-trader-search").value.trim().toLowerCase();
+    const status = document.querySelector("#scrap-trader-status-filter").value;
+    const applicationType = document.querySelector("#scrap-trader-type-filter").value;
+    return scrapTraderRecords
+      .filter((record) => !query || JSON.stringify(record).toLowerCase().includes(query))
+      .filter((record) => (!status || record.applicationStatus === status) &&
+        (!applicationType || record.applicationType === applicationType))
+      .sort((left, right) => String(right.submittedAt || right.applicationDate).localeCompare(String(left.submittedAt || left.applicationDate)));
+  }
+
+  function renderScrapTraderMonitoring() {
+    const filtered = getFilteredScrapTraderRecords();
+    document.querySelector("#scrap-trader-total").textContent = scrapTraderRecords.length.toLocaleString();
+    document.querySelector("#scrap-trader-pending").textContent = scrapTraderRecords
+      .filter((record) => record.applicationStatus === "PENDING REQUIREMENTS").length.toLocaleString();
+    document.querySelector("#scrap-trader-expiring").textContent = scrapTraderRecords.reduce((sum, record) => {
+      const summary = scrapTraderRequirementSummary(record);
+      return sum + summary.expiring + summary.expired;
+    }, 0).toLocaleString();
+    document.querySelector("#scrap-trader-completed").textContent = scrapTraderRecords
+      .filter((record) => record.applicationStatus === "COMPLETED").length.toLocaleString();
+    document.querySelector("#scrap-trader-count").textContent = `${filtered.length} ${filtered.length === 1 ? "application" : "applications"}`;
+    document.querySelector("#scrap-trader-source").textContent = isSheetsConnected() && eadSessionToken
+      ? "Connected Google Sheets"
+      : "Browser-local preview";
+    document.querySelector("#scrap-trader-table tbody").innerHTML = filtered.length
+      ? filtered.map((record) => {
+        const requirements = scrapTraderRequirementSummary(record);
+        return `<tr>
+          <td>${escapeHtml(record.applicationNumber || "Pending")}</td>
+          <td>${escapeHtml(record.applicationDate || "—")}</td>
+          <td>${escapeHtml(record.companyName || "—")}</td>
+          <td>${escapeHtml(record.applicationType || "—")}</td>
+          <td><span class="scrap-documents-summary ${requirements.expiring || requirements.expired ? "has-expiry" : ""}">${escapeHtml(requirements.label)}</span></td>
+          <td>${scrapTraderStatusMarkup(record.applicationStatus)}</td>
+          <td>${escapeHtml(scrapTraderCurrentStage(record))}</td>
+          <td class="record-actions">${renderIconActionButton("print", "Print application", `data-scrap-trader-action="print" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("edit", "Edit application", `data-scrap-trader-action="edit" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("delete", "Delete application", `data-scrap-trader-action="delete" data-record-id="${escapeHtml(record.recordId)}"`, true)}</td>
+        </tr>`;
+      }).join("")
+      : `<tr><td class="empty-cell" colspan="8">No scrap trader accreditation applications found.</td></tr>`;
+  }
+
+  function scrapTraderDraftRecord() {
+    return {
+      recordId: "",
+      revision: 0,
+      applicationNumber: "",
+      applicationDate: getLocalDateValue(),
+      applicationType: "New",
+      applicationStatus: "PENDING REQUIREMENTS",
+      scrapMaterials: [],
+      requirements: window.EAD_SCRAP_TRADER.requirements.map((requirement) => ({
+        id: requirement.id,
+        status: requirement.conditional ? "Not Applicable" : "Pending",
+        dateSubmitted: "",
+        validUntil: "",
+        remarks: ""
+      })),
+      workflow: window.EAD_SCRAP_TRADER.workflowStages.map((stage) => ({ stage, status: "Pending", assignedTo: "", date: "", remarks: "" })),
+      submittedAt: "",
+      declarationAccepted: false,
+      staffRemarks: ""
+    };
+  }
+
+  function nextLocalScrapTraderNumber(records) {
+    const year = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "2-digit" }).format(new Date());
+    const stored = window.localStorage.getItem(window.EAD_SCRAP_TRADER.sequenceStorageKey);
+    const sequences = stored ? JSON.parse(stored) : {};
+    if (!sequences || typeof sequences !== "object" || Array.isArray(sequences)) throw new Error("Saved preview application numbers have an invalid format.");
+    const pattern = new RegExp(`^PREVIEW-(\\d{4})-${year}$`);
+    const highest = records.reduce((max, record) => {
+      const match = pattern.exec(String(record.applicationNumber || ""));
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, Number(sequences[year] || 0));
+    if (!Number.isInteger(highest) || highest < 0 || highest >= 9999) throw new Error("The preview application number series has reached its limit.");
+    sequences[year] = highest + 1;
+    window.localStorage.setItem(window.EAD_SCRAP_TRADER.sequenceStorageKey, JSON.stringify(sequences));
+    return `PREVIEW-${String(highest + 1).padStart(4, "0")}-${year}`;
+  }
+
+  function scrapTraderAdminFieldMarkup(field, record) {
+    const value = record[field.name];
+    if (field.type === "checkboxes") {
+      const selected = Array.isArray(value) ? value : [];
+      return `<fieldset class="scrap-admin-section"><legend>${escapeHtml(field.label)}</legend><div class="scrap-admin-checks">${window.EAD_SCRAP_TRADER[field.options].map((option) => `<label class="scrap-admin-check"><input type="checkbox" name="${field.name}" value="${escapeHtml(option)}"${selected.includes(option) ? " checked" : ""}><span>${escapeHtml(option)}</span></label>`).join("")}</div></fieldset>`;
+    }
+    if (field.type === "checkbox") {
+      return `<label class="scrap-admin-check"><input type="checkbox" name="${field.name}"${value ? " checked" : ""}><span>${escapeHtml(field.label)}</span></label>`;
+    }
+    const input = field.type === "select"
+      ? `<select name="${field.name}"${field.required ? " required" : ""}><option value="">Select</option>${window.EAD_SCRAP_TRADER[field.options].map((option) => `<option value="${escapeHtml(option)}"${value === option ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`
+      : field.type === "textarea"
+        ? `<textarea name="${field.name}"${field.required ? " required" : ""}>${escapeHtml(value || "")}</textarea>`
+        : `<input name="${field.name}" type="${field.type}" value="${escapeHtml(value || "")}"${field.required ? " required" : ""}${field.type === "number" ? ' min="0" step="0.01"' : ""}>`;
+    return `<label class="field${field.wide ? " wide" : ""}"><span>${escapeHtml(field.label)}</span>${input}</label>`;
+  }
+
+  function renderScrapTraderStaffForm(record) {
+    const config = window.EAD_SCRAP_TRADER;
+    const groups = [...new Set(config.fields.map((field) => field.group))];
+    const applicantSections = groups.map((group) => `<fieldset class="scrap-admin-section"><legend>${escapeHtml(group)}</legend><div class="scrap-admin-grid">${config.fields.filter((field) => field.group === group).map((field) => scrapTraderAdminFieldMarkup(field, record)).join("")}</div></fieldset>`).join("");
+    const requirements = config.requirements.map((requirement) => {
+      const data = scrapTraderRequirementStatus(record, requirement.id);
+      return `<div class="scrap-admin-requirement" data-admin-requirement="${requirement.id}">
+        <span>${escapeHtml(requirement.label)}</span>
+        <label class="field"><span>Status</span><select name="requirement_${requirement.id}_status">${config.requirementStatuses.map((status) => `<option${data.status === status ? " selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
+        <label class="field"><span>Date received</span><input type="date" name="requirement_${requirement.id}_date" value="${escapeHtml(data.dateSubmitted || "")}"></label>
+        <label class="field"><span>Valid until</span><input type="date" name="requirement_${requirement.id}_expiry" value="${escapeHtml(data.validUntil || "")}"></label>
+        <label class="field"><span>Remarks</span><input type="text" name="requirement_${requirement.id}_remarks" value="${escapeHtml(data.remarks || "")}"></label>
+      </div>`;
+    }).join("");
+    const workflow = config.workflowStages.map((stage, index) => {
+      const data = record.workflow?.find((item) => item.stage === stage) || { status: "Pending", assignedTo: "", date: "" };
+      return `<div class="scrap-admin-stage">
+        <strong>${escapeHtml(stage)}</strong>
+        <label class="field"><span>Stage status</span><select name="workflow_${index}_status"><option${data.status === "Pending" ? " selected" : ""}>Pending</option><option${data.status === "In Progress" ? " selected" : ""}>In Progress</option><option${data.status === "Completed" ? " selected" : ""}>Completed</option></select></label>
+        <label class="field"><span>Assigned to</span><input type="text" name="workflow_${index}_assigned" value="${escapeHtml(data.assignedTo || "")}"></label>
+        <label class="field"><span>Date / time</span><input type="datetime-local" name="workflow_${index}_date" value="${escapeHtml(scrapTraderDateTimeInput(data.date))}"></label>
+      </div>`;
+    }).join("");
+    document.querySelector("#scrap-trader-staff-fields").innerHTML = `
+      <fieldset class="scrap-admin-section"><legend>Application tracking</legend><div class="scrap-admin-grid">
+        <label class="field"><span>Application number</span><input name="applicationNumber" type="text" value="${escapeHtml(record.applicationNumber || "")}" readonly></label>
+        <label class="field"><span>Date filed</span><input name="applicationDate" type="date" value="${escapeHtml(record.applicationDate || getLocalDateValue())}" required></label>
+        <label class="field"><span>Application status</span><select name="applicationStatus" required>${config.applicationStatuses.map((status) => `<option value="${escapeHtml(status)}"${record.applicationStatus === status ? " selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
+        <label class="field"><span>Applicant declaration confirmed</span><select name="declarationAccepted"><option value="false"${record.declarationAccepted ? "" : " selected"}>No</option><option value="true"${record.declarationAccepted ? " selected" : ""}>Yes</option></select></label>
+        <label class="field"><span>Application fee (PHP)</span><input name="applicationFee" type="number" value="${escapeHtml(record.applicationFee || "1200.00")}" readonly></label>
+        <label class="field"><span>Application O.R. number</span><input name="applicationOrNumber" type="text" value="${escapeHtml(record.applicationOrNumber || "")}"></label>
+        <label class="field"><span>Accreditation fee (PHP)</span><input name="accreditationFee" type="number" value="${escapeHtml(record.accreditationFee || "15000.00")}" readonly></label>
+        <label class="field"><span>Accreditation O.R. number</span><input name="accreditationOrNumber" type="text" value="${escapeHtml(record.accreditationOrNumber || "")}"></label>
+        <label class="field wide"><span>Staff remarks</span><textarea name="staffRemarks">${escapeHtml(record.staffRemarks || "")}</textarea></label>
+      </div></fieldset>
+      ${applicantSections}
+      <fieldset class="scrap-admin-section"><legend>Requirements and validity</legend><div class="scrap-admin-requirements">${requirements}</div></fieldset>
+      <fieldset class="scrap-admin-section"><legend>Processing workflow</legend><div class="scrap-admin-workflow">${workflow}</div></fieldset>`;
+  }
+
+  function openScrapTraderModal(record = null) {
+    const selected = record || scrapTraderDraftRecord();
+    const form = document.querySelector("#scrap-trader-staff-form");
+    form.reset();
+    form.elements.namedItem("recordId").value = selected.recordId || "";
+    form.elements.namedItem("revision").value = String(selected.revision || 0);
+    renderScrapTraderStaffForm(selected);
+    window.EAD_SCRAP_TRADER.requirements.forEach((requirement) => {
+      const row = form.querySelector(`[data-admin-requirement="${requirement.id}"]`);
+      row.hidden = !isScrapTraderRequirementApplicable(requirement, selected);
+    });
+    document.querySelector("#scrap-trader-modal-title").textContent = record ? "Edit accreditation application" : "Add accreditation application";
+    document.querySelector("#scrap-trader-save").textContent = record ? "Save changes" : "Save application";
+    document.querySelector("#scrap-trader-delete").classList.toggle("is-hidden", !record);
+    document.querySelector("#scrap-trader-modal").classList.remove("is-hidden");
+    document.querySelector("#scrap-trader-staff-fields input:not([readonly])")?.focus();
+  }
+
+  function closeScrapTraderModal() {
+    document.querySelector("#scrap-trader-modal").classList.add("is-hidden");
+  }
+
+  function collectScrapTraderStaffRecord(existingRecord) {
+    const form = document.querySelector("#scrap-trader-staff-form");
+    const formData = new FormData(form);
+    const record = {};
+    window.EAD_SCRAP_TRADER.fields.forEach((field) => {
+      if (field.type === "checkboxes") record[field.name] = formData.getAll(field.name).map(String);
+      else if (field.type === "checkbox") record[field.name] = formData.has(field.name);
+      else record[field.name] = String(formData.get(field.name) || "").trim();
+    });
+    record.applicationNumber = String(formData.get("applicationNumber") || "").trim();
+    record.applicationDate = String(formData.get("applicationDate") || "").trim();
+    record.applicationStatus = String(formData.get("applicationStatus") || "");
+    record.declarationAccepted = formData.get("declarationAccepted") === "true";
+    record.applicationFee = "1200.00";
+    record.applicationOrNumber = String(formData.get("applicationOrNumber") || "").trim();
+    record.accreditationFee = "15000.00";
+    record.accreditationOrNumber = String(formData.get("accreditationOrNumber") || "").trim();
+    record.staffRemarks = String(formData.get("staffRemarks") || "").trim();
+    record.requirements = window.EAD_SCRAP_TRADER.requirements.map((requirement) => ({
+      id: requirement.id,
+      status: String(formData.get(`requirement_${requirement.id}_status`) || "Pending"),
+      dateSubmitted: String(formData.get(`requirement_${requirement.id}_date`) || ""),
+      validUntil: String(formData.get(`requirement_${requirement.id}_expiry`) || ""),
+      remarks: String(formData.get(`requirement_${requirement.id}_remarks`) || "").trim()
+    })).map((requirement) => {
+      const definition = window.EAD_SCRAP_TRADER.requirements.find((item) => item.id === requirement.id);
+      if (!isScrapTraderRequirementApplicable(definition, record)) return { ...requirement, status: "Not Applicable" };
+      return requirement.status === "Not Applicable" ? { ...requirement, status: "Pending" } : requirement;
+    });
+    record.workflow = window.EAD_SCRAP_TRADER.workflowStages.map((stage, index) => ({
+      stage,
+      status: String(formData.get(`workflow_${index}_status`) || "Pending"),
+      assignedTo: String(formData.get(`workflow_${index}_assigned`) || "").trim(),
+      date: formData.get(`workflow_${index}_date`) ? new Date(formData.get(`workflow_${index}_date`)).toISOString() : "",
+      remarks: ""
+    }));
+    record.recordId = existingRecord?.recordId || "";
+    record.revision = existingRecord?.revision || 0;
+    record.submittedAt = existingRecord?.submittedAt || new Date().toISOString();
+    record.createdAt = existingRecord?.createdAt || record.submittedAt;
+    const requiredRequirements = record.requirements.filter((requirement) => requirement.status !== "Not Applicable");
+    record.requirementsSummary = `${requiredRequirements.filter((requirement) => requirement.status === "Submitted").length} of ${requiredRequirements.length} submitted`;
+    if (!record.scrapMaterials.length) throw new Error("Select at least one type of scrap material.");
+    if (record.scrapMaterials.includes("Others") && !record.scrapMaterialsOther) throw new Error("Specify the other scrap material selected.");
+    return record;
+  }
+
+  async function saveScrapTraderApplication(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const recordId = form.elements.namedItem("recordId").value;
+    const existingRecord = recordId ? scrapTraderRecords.find((record) => record.recordId === recordId) : null;
+    const record = collectScrapTraderStaffRecord(existingRecord);
+    const saveButton = document.querySelector("#scrap-trader-save");
+    saveButton.disabled = true;
+    try {
+      if (isSheetsConnected()) {
+        const saved = await sendDatabaseRequest("saveScrapTraderApplication", {
+          recordId: record.recordId,
+          expectedRevision: Number(form.elements.namedItem("revision").value || 0),
+          record
+        });
+        if (!saved?.recordId || !saved?.applicationNumber) throw new Error("The database did not confirm the accreditation record.");
+        const index = scrapTraderRecords.findIndex((item) => item.recordId === saved.recordId);
+        if (index >= 0) scrapTraderRecords[index] = saved;
+        else scrapTraderRecords.unshift(saved);
+      } else {
+        if (!record.recordId) record.recordId = crypto.randomUUID();
+        if (!record.applicationNumber) record.applicationNumber = nextLocalScrapTraderNumber(scrapTraderRecords);
+        record.revision += 1;
+        const index = scrapTraderRecords.findIndex((item) => item.recordId === record.recordId);
+        if (index >= 0) scrapTraderRecords[index] = record;
+        else scrapTraderRecords.unshift(record);
+        window.localStorage.setItem(window.EAD_SCRAP_TRADER.storageKey, JSON.stringify(scrapTraderRecords));
+      }
+      closeScrapTraderModal();
+      renderScrapTraderMonitoring();
+      showToast("Scrap trader accreditation application saved.");
+    } catch (error) {
+      showToast(`Could not save accreditation application: ${error.message}`);
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
+
+  async function deleteScrapTraderApplication(recordToDelete = null) {
+    const recordId = recordToDelete?.recordId || document.querySelector("#scrap-trader-staff-form [name=recordId]").value;
+    const record = recordToDelete || scrapTraderRecords.find((item) => item.recordId === recordId);
+    if (!record || !window.confirm(`Delete application ${record.applicationNumber || record.companyName}?`)) return;
+    const deleteButton = document.querySelector("#scrap-trader-delete");
+    deleteButton.disabled = true;
+    try {
+      if (isSheetsConnected()) {
+        await sendDatabaseRequest("deleteScrapTraderApplication", { recordId, expectedRevision: record.revision || 0 });
+      }
+      scrapTraderRecords = scrapTraderRecords.filter((item) => item.recordId !== recordId);
+      if (!isSheetsConnected()) window.localStorage.setItem(window.EAD_SCRAP_TRADER.storageKey, JSON.stringify(scrapTraderRecords));
+      closeScrapTraderModal();
+      renderScrapTraderMonitoring();
+      showToast("Scrap trader accreditation application deleted.");
+    } catch (error) {
+      showToast(`Could not delete accreditation application: ${error.message}`);
+    } finally {
+      deleteButton.disabled = false;
+    }
+  }
+
+  let scrapTraderPdfUrl = "";
+  let scrapTraderPdfApplicationNumber = "";
+  let scrapTraderPrintGeneration = 0;
+
+  function openScrapTraderPrintView(record) {
+    const generation = ++scrapTraderPrintGeneration;
+    const openLink = document.querySelector("#scrap-trader-pdf-open");
+    const downloadButton = document.querySelector("#scrap-trader-pdf-download");
+    const status = document.querySelector("#scrap-trader-print-fields");
+    if (scrapTraderPdfUrl) URL.revokeObjectURL(scrapTraderPdfUrl);
+    scrapTraderPdfUrl = "";
+    scrapTraderPdfApplicationNumber = record.applicationNumber || "scrap-trader-accreditation";
+    openLink.removeAttribute("href");
+    openLink.classList.add("is-hidden");
+    downloadButton.disabled = true;
+    status.innerHTML = '<p role="status">Preparing the populated application form...</p>';
+    document.querySelector("#scrap-trader-print-reference").textContent =
+      `EAD-FM-031 Rev. 00 · ${record.applicationNumber || "Pending number"}`;
+    document.querySelector("#scrap-trader-print-modal").classList.remove("is-hidden");
+    document.querySelector("#scrap-trader-print-close").focus();
+    createScrapTraderPdf(record).then((bytes) => {
+      if (generation !== scrapTraderPrintGeneration) return;
+      scrapTraderPdfUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      status.innerHTML = '<p role="status">Populated PDF ready. Open it to review and print.</p>';
+      openLink.href = scrapTraderPdfUrl;
+      openLink.classList.remove("is-hidden");
+      downloadButton.disabled = false;
+    }).catch((error) => {
+      if (generation !== scrapTraderPrintGeneration) return;
+      status.innerHTML = '<p role="alert"></p>';
+      status.firstElementChild.textContent = `Unable to prepare the application PDF: ${error.message}`;
+    });
+  }
+
+  function closeScrapTraderPrintView() {
+    scrapTraderPrintGeneration += 1;
+    if (scrapTraderPdfUrl) URL.revokeObjectURL(scrapTraderPdfUrl);
+    scrapTraderPdfUrl = "";
+    const openLink = document.querySelector("#scrap-trader-pdf-open");
+    openLink.removeAttribute("href");
+    openLink.classList.add("is-hidden");
+    document.querySelector("#scrap-trader-pdf-download").disabled = true;
+    document.querySelector("#scrap-trader-print-modal").classList.add("is-hidden");
+  }
+
+  function exportScrapTraderRecords() {
+    const columns = [
+      ["applicationNumber", "Application number"], ["applicationDate", "Date filed"],
+      ["applicationType", "Application type"], ["applicationStatus", "Application status"],
+      ...window.EAD_SCRAP_TRADER.fields.map((field) => [field.name, field.label]),
+      ["applicationFee", "Application fee (PHP)"], ["applicationOrNumber", "Application O.R. number"],
+      ["accreditationFee", "Accreditation fee (PHP)"], ["accreditationOrNumber", "Accreditation O.R. number"],
+      ...window.EAD_SCRAP_TRADER.requirements.flatMap((requirement) => [
+        [`requirement:${requirement.id}:status`, `${requirement.id} status`],
+        [`requirement:${requirement.id}:dateSubmitted`, `${requirement.id} received date`],
+        [`requirement:${requirement.id}:validUntil`, `${requirement.id} valid until`],
+        [`requirement:${requirement.id}:remarks`, `${requirement.id} remarks`]
+      ]),
+      ...window.EAD_SCRAP_TRADER.workflowStages.flatMap((stage, index) => [
+        [`workflow:${index}:status`, `${stage} status`],
+        [`workflow:${index}:assignedTo`, `${stage} assigned to`],
+        [`workflow:${index}:date`, `${stage} date and time`]
+      ]),
+      ["requirementsSummary", "Requirements summary"], ["staffRemarks", "Staff remarks"]
+    ];
+    const csvCell = (value) => {
+      let text = Array.isArray(value) ? value.join("; ") : String(value ?? "");
+      if (/^[\t\r ]*[=+\-@]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+    const csv = [columns.map(([, label]) => csvCell(label)).join(","), ...getFilteredScrapTraderRecords().map((record) => columns.map(([key]) => {
+      const [type, identifier, property] = key.split(":");
+      const value = type === "requirement"
+        ? scrapTraderRequirementStatus(record, identifier)[property]
+        : type === "workflow"
+          ? record.workflow?.[Number(identifier)]?.[property]
+          : record[key];
+      return csvCell(value);
+    }).join(","))].join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "scrap-trader-accreditation-records.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 document.querySelector("#manual-permit-staff-fields").addEventListener("click", openLocalManualPermitPhoto);
 document.querySelector("#manual-permit-print-attachments").addEventListener("click", openLocalManualPermitPhoto);
 document.querySelector("#manual-permit-modal-close").addEventListener("click", closeManualPermitModal);
@@ -2183,10 +2854,18 @@ document.querySelectorAll(".period-tab").forEach((tab) => {
       periodTab.classList.toggle("is-active", periodTab === tab);
       periodTab.setAttribute("aria-pressed", String(periodTab === tab));
     });
-    renderBarChart();
+    renderDashboardCharts();
   });
 });
-document.querySelector("#chart-metric").addEventListener("change", renderBarChart);
+document.querySelector("#chart-metric").addEventListener("change", () => {
+  const metric = document.querySelector("#chart-metric").value;
+  selectedDashboardAnalytics = metric === "permits" ? "permits" :
+    metric === "trips" || metric === "cargo" ? "weighbridge" : "examinations";
+  renderDashboardCharts();
+});
+document.querySelector("#examination-rows-card").addEventListener("click", () => openDashboardAnalytics("examinations"));
+document.querySelector("#manual-permits-analytics-card").addEventListener("click", () => openDashboardAnalytics("permits"));
+document.querySelector("#weighbridge-analytics-card").addEventListener("click", () => openDashboardAnalytics("weighbridge"));
 document.querySelector("#dashboard-period").addEventListener("change", () => {
   renderOverviewMetrics();
   renderDashboardCharts();
@@ -2331,6 +3010,7 @@ function getEligibleStaffByPositions(positions) {
 }
 
 function manualPermitEligibleStaff(permitType, fieldName) {
+  if (fieldName === "encoder") return getEligibleStaffByPositions(manualPermitReviewerPositions);
   const positions = fieldName === "recommendedBy"
     ? (manualPermitUsesRecommendation(permitType) ? ["Document Examiner III"] : [])
     : manualPermitUsesRecommendation(permitType)
@@ -2343,14 +3023,15 @@ function manualPermitEligibleStaff(permitType, fieldName) {
 
 function updateManualPermitStaffChoices() {
   const permitType = manualPermitStaffForm.elements.namedItem("permitType").value;
-  ["recommendedBy", "approver"].forEach((name) => {
+  const labels = { encoder: "reviewed by", recommendedBy: "recommended by", approver: "approved by" };
+  ["encoder", "recommendedBy", "approver"].forEach((name) => {
     const select = manualPermitStaffForm.elements.namedItem(name);
     const current = select.value;
     const eligible = manualPermitEligibleStaff(permitType, name);
     const previous = current && !eligible.some((staff) => staff.name === current)
       ? `<option value="${escapeHtml(current)}">${escapeHtml(current)} (previous selection; no longer eligible)</option>`
       : "";
-    select.innerHTML = `<option value="">Select ${name === "approver" ? "approved by" : "recommended by"}</option>${previous}${eligible.map((staff) =>
+    select.innerHTML = `<option value="">Select ${labels[name]}</option>${previous}${eligible.map((staff) =>
       `<option value="${escapeHtml(staff.name)}">${escapeHtml(staff.name)} — ${escapeHtml(staff.position)}</option>`).join("")}`;
     select.value = current;
   });
@@ -2496,7 +3177,7 @@ function openManualPermitModal(record = null, processRequest = false) {
   manualPermitStaffForm.elements.namedItem("recordId").value = record?.recordId || "";
   manualPermitStaffForm.elements.namedItem("permitType").value = nextRecord.permitType || "";
   updateManualPermitPurposeFields(manualPermitStaffForm);
-  ["recommendedBy", "approver"].forEach((name) => {
+  ["encoder", "recommendedBy", "approver"].forEach((name) => {
     const select = manualPermitStaffForm.elements.namedItem(name);
     select.innerHTML = `<option value="${escapeHtml(nextRecord[name] || "")}">${escapeHtml(nextRecord[name] || "")}</option>`;
   });
@@ -3516,6 +4197,54 @@ document.querySelector("#users-table tbody").addEventListener("click", (event) =
     return;
   }
   openUserModal(user);
+});
+document.querySelector("#users-table tbody").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-delete-user]");
+  if (!button) return;
+  if (currentUser?.position.toLowerCase() !== "administrator") {
+    showToast("Only an administrator can manage user accounts.");
+    return;
+  }
+  const user = users[Number(button.dataset.deleteUser)];
+  if (!user) {
+    showToast("That account could not be found. Refresh the user list and try again.");
+    return;
+  }
+  const isCurrentUser = user === currentUser ||
+    Boolean(user.userId && user.userId === currentUser.userId);
+  if (isCurrentUser) {
+    showToast("You cannot delete your own account. Ask another administrator.");
+    return;
+  }
+  const isLastActiveAdministrator = user.status === "Active" &&
+    user.position.toLowerCase() === "administrator" &&
+    users.filter((candidate) =>
+      candidate.status === "Active" && candidate.position.toLowerCase() === "administrator"
+    ).length <= 1;
+  if (isLastActiveAdministrator) {
+    showToast("The last active administrator account cannot be deleted.");
+    return;
+  }
+  if (!window.confirm(`Permanently delete the account for ${user.name}${user.username ? ` (${user.username})` : ""}? This cannot be undone.`)) {
+    return;
+  }
+  try {
+    if (isSheetsConnected()) {
+      const result = await sendDatabaseRequest("deleteUser", { userId: user.userId || "" });
+      if (!Array.isArray(result.users)) throw new Error("The server did not return the updated user list.");
+      users = result.users;
+      manualPermitStaff = users.filter(({ status }) => ["Active", "Pending setup"].includes(status))
+        .map(({ name, position }) => ({ name, position }));
+    } else {
+      users = users.filter((candidate) => candidate !== user);
+    }
+    renderUsers();
+    showToast(isSheetsConnected()
+      ? "User account deleted from Google Sheets."
+      : "User account deleted from this browser preview.");
+  } catch (error) {
+    showToast(`Could not delete the user account: ${error.message}`);
+  }
 });
 document.querySelector("#user-modal-close").addEventListener("click", closeUserModal);
 document.querySelector("#user-modal-cancel").addEventListener("click", closeUserModal);
