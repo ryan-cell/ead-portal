@@ -22,13 +22,8 @@ const ThemeToggle = (() => {
 
   // Set theme on document
   const setTheme = (theme) => {
-    if (theme === DARK_THEME) {
-      document.documentElement.setAttribute('data-theme', DARK_THEME);
-      document.documentElement.style.colorScheme = 'dark';
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-      document.documentElement.style.colorScheme = 'light';
-    }
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
     localStorage.setItem(THEME_KEY, theme);
   };
 

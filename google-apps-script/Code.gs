@@ -14,6 +14,7 @@ const PORTAL_TABS = {
   requests: "Public Requests",
   accreditation: "Company Accreditation",
   manualPermits: "Manual Permit Monitoring",
+  scrapTraderAccreditation: "Scrap Trader Accreditation",
   examinerSchedules: "Examiner Area Assignment",
   monthlyStatistics: "Monthly Statistical Reports",
   clientFaqs: "Client FAQ"
@@ -50,7 +51,7 @@ const MANUAL_PERMIT_HEADERS = [
   "Unit of Measure", "Peso Value", "Dollar Value", "Reviewed By", "Approved By",
   "Remarks", "Time In", "Time Out", "Attachment File IDs", "Attachment Types",
   "Purpose", "Other Purpose", "Date Recommended", "Date Approved", "Date Valid Until", "Recommended By",
-  "Authorised Official Name and Signature", "Supplier / Consignee Address", "Number of Containers / Trucks",
+  "Authorized Official Name and Signature", "Supplier / Consignee Address", "Number of Containers / Trucks",
   "Bring Permit Classification", "Bring Permit Purposes", "Other Bring Permit Purpose",
   "TTCBW Return PBO Number", "TTNCBW Return PBO Number", "Item Dollar Values", "Item Peso Values"
 ];
@@ -82,6 +83,39 @@ const MANUAL_PERMIT_SCOPES_BY_TYPE = {
   "Transfer Notification": ["Enterprise", "Business"]
 };
 const MANUAL_PERMIT_STATUSES = ["Pending Staff Review", "Returned", "Rejected", "Recommended", "Approved", "Issued", "Completed"];
+const SCRAP_TRADER_FIELD_NAMES = [
+  "applicationType", "companyName", "addressStreet", "addressBarangay", "addressCity", "addressProvince", "addressZip",
+  "ownershipType", "telephone", "cellphone", "companyEmail", "scrapMaterials", "scrapMaterialsOther", "materialsAndUses",
+  "signatoryName", "signatureTypedName", "signatoryDesignation", "signatoryEmail", "idPresented", "idNumber", "idIssueDate", "idExpiryDate",
+  "netWorth", "liquidatedAssets", "hazardousWaste", "tsdFacility", "environmentalClearanceDate", "processorName",
+  "processorIdPresented", "processorIdNumber", "authorizationLetterAttached", "applicationFee", "applicationOrNumber",
+  "accreditationFee", "accreditationOrNumber"
+];
+const SCRAP_TRADER_HEADERS = [
+  "Record ID", "Revision", "Application Number", "Date Filed", "Application Type", "Application Status", "Submitted At",
+  ...SCRAP_TRADER_FIELD_NAMES, "Requirements JSON", "Workflow JSON", "Requirements Summary", "Declaration Accepted", "Staff Remarks"
+];
+const SCRAP_TRADER_OWNERSHIP_TYPES = ["Corporation", "Partnership", "Sole Proprietorship", "Cooperative"];
+const SCRAP_TRADER_APPLICATION_TYPES = ["New", "Renewal"];
+const SCRAP_TRADER_MATERIALS = ["Aluminum", "Iron/Steel", "Rubber", "Ceramic", "Lead", "Textile", "Chemical", "Leather", "Wood", "Copper", "Metal", "Zinc", "Glass", "Paper", "Others"];
+const SCRAP_TRADER_REQUIREMENTS = [
+  { id: "applicationForm", conditional: "" }, { id: "businessPermit", conditional: "" },
+  { id: "birRegistration", conditional: "" }, { id: "secretaryCertificate", conditional: "corporation" },
+  { id: "previousAccreditation", conditional: "renewal" }, { id: "denrEcc", conditional: "" },
+  { id: "financialDocuments", conditional: "" }, { id: "goodStanding", conditional: "" },
+  { id: "denrNoViolation", conditional: "oldEnvironmentalClearance" },
+  { id: "transporterRegistration", conditional: "hazardousWaste" }, { id: "tsdRegistration", conditional: "tsdFacility" }
+];
+const SCRAP_TRADER_WORKFLOW_STAGES = [
+  "Receiving", "Evaluation", "Drafting of Certificate", "Recommendation Approval", "Endorsement",
+  "ODA/OAD Signature", "Advise and Payment", "Certificate Released"
+];
+const SCRAP_TRADER_APPLICATION_STATUSES = [
+  "PENDING REQUIREMENTS", "FOR REVIEW", "FOR EVALUATION", "FOR SIGNATURE",
+  "FOR PAYMENT OF CERTIFICATE", "PAID FOR APPLICATION FEE", "REJECTED", "COMPLETED"
+];
+const SCRAP_TRADER_REQUIREMENT_STATUSES = ["Pending", "Submitted", "Not Applicable"];
+const SCRAP_TRADER_STAGE_STATUSES = ["Pending", "In Progress", "Completed"];
 const EXAMINER_SCHEDULE_FIELDS = [
   "createdAt", "employeeName", "shiftDate", "shiftSchedule", "dutyStatus", "assignedAreas"
 ];
@@ -144,6 +178,7 @@ function dispatchPortalRequest_(request) {
   if (action === "login") return login_(request);
   if (action === "submitRequest") return submitPublicRequest_(request);
   if (action === "submitManualPermitRequest") return submitManualPermitRequest_(request);
+  if (action === "submitScrapTraderApplication") return submitScrapTraderApplication_(request);
   if (action === "getManualPermitCorrection") return getManualPermitCorrection_(request);
   if (action === "submitManualPermitCorrection") return submitManualPermitCorrection_(request);
   if (action === "getPublicExaminerSchedule") return getPublicExaminerSchedule_(request);
@@ -152,6 +187,7 @@ function dispatchPortalRequest_(request) {
   const user = requireSession_(request.token);
   if (action === "getData") return getPortalData_(user);
   if (action === "getMonthlyStatReport") return getMonthlyStatReport_(request);
+  if (action === "getMonthlyStatReports") return getMonthlyStatReports_(request);
   if (action === "saveMonthlyStatReport") return saveMonthlyStatReport_(request, user);
   if (action === "saveExaminerSchedule") return saveExaminerSchedule_(request);
   if (action === "deleteExaminerSchedule") return deleteExaminerSchedule_(request);
@@ -159,6 +195,8 @@ function dispatchPortalRequest_(request) {
   if (action === "deleteClientFaq") return deleteClientFaq_(request);
   if (action === "saveManualPermit") return saveManualPermit_(request);
   if (action === "deleteManualPermit") return deleteManualPermit_(request);
+  if (action === "saveScrapTraderApplication") return saveScrapTraderApplication_(request);
+  if (action === "deleteScrapTraderApplication") return deleteScrapTraderApplication_(request);
   if (action === "syncRecords") return syncRecords_(user, request);
   if (action === "setExaminationClearer") return setExaminationClearer_(request);
   if (action === "saveRecord") return saveRecord_(user, request);
@@ -166,6 +204,7 @@ function dispatchPortalRequest_(request) {
   if (action === "saveAccreditations") return saveAccreditations_(user, request);
   if (action === "listUsers") return listUsers_(user);
   if (action === "saveUser") return saveUser_(user, request);
+  if (action === "deleteUser") return deleteUser_(user, request);
   if (action === "updateProfile") return updateProfile_(user, request);
   if (action === "changePassword") return changePassword_(user, request);
   if (action === "logout") {
@@ -188,6 +227,7 @@ function setupPortal() {
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.requests, REQUEST_HEADERS);
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.accreditation, ACCREDITATION_HEADERS);
   getManualPermitSheet_();
+  getScrapTraderSheet_();
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.examinerSchedules, EXAMINER_SCHEDULE_HEADERS);
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.monthlyStatistics, MONTHLY_STAT_HEADERS);
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.clientFaqs, CLIENT_FAQ_HEADERS);
@@ -362,6 +402,227 @@ function readRecords_(type) {
   return isExamination ? { headers, records } : { headers, records, accreditationSupported: true };
 }
 
+function getScrapTraderSheet_() {
+  return ensureTab_(
+    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.scrapTraderAccreditation,
+    SCRAP_TRADER_HEADERS
+  );
+}
+
+function scrapTraderRecordFromRow_(row) {
+  if (!row[0]) return null;
+  const record = {
+    recordId: row[0],
+    revision: Number(row[1]) || 0,
+    applicationNumber: row[2] || "",
+    applicationDate: row[3] || "",
+    applicationType: row[4] || "",
+    applicationStatus: row[5] || "",
+    submittedAt: row[6] || ""
+  };
+  SCRAP_TRADER_FIELD_NAMES.forEach((field, index) => {
+    record[field] = row[index + 7] || "";
+  });
+  const requirementsIndex = SCRAP_TRADER_FIELD_NAMES.length + 7;
+  try {
+    record.requirements = row[requirementsIndex] ? JSON.parse(row[requirementsIndex]) : [];
+    record.workflow = row[requirementsIndex + 1] ? JSON.parse(row[requirementsIndex + 1]) : [];
+  } catch (error) {
+    throw new Error(`Scrap trader record ${record.applicationNumber || record.recordId} contains invalid tracking data.`);
+  }
+  record.requirementsSummary = row[requirementsIndex + 2] || "";
+  record.declarationAccepted = row[requirementsIndex + 3] === "TRUE";
+  record.staffRemarks = row[requirementsIndex + 4] || "";
+  try {
+    record.scrapMaterials = Array.isArray(record.scrapMaterials) ? record.scrapMaterials : JSON.parse(record.scrapMaterials || "[]");
+  } catch (error) {
+    throw new Error(`Scrap trader record ${record.applicationNumber || record.recordId} contains invalid material data.`);
+  }
+  ["hazardousWaste", "tsdFacility", "authorizationLetterAttached"].forEach((field) => {
+    record[field] = record[field] === true || record[field] === "TRUE";
+  });
+  return record;
+}
+
+function readScrapTraderApplications_() {
+  const sheet = getScrapTraderSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { records: [] };
+  return {
+    records: sheet.getRange(2, 1, lastRow - 1, SCRAP_TRADER_HEADERS.length).getDisplayValues()
+      .map(scrapTraderRecordFromRow_).filter(Boolean)
+  };
+}
+
+function scrapTraderRequirementApplicable_(definition, record) {
+  if (definition.conditional === "corporation") return record.ownershipType === "Corporation";
+  if (definition.conditional === "renewal") return record.applicationType === "Renewal";
+  if (definition.conditional === "hazardousWaste") return record.hazardousWaste === true;
+  if (definition.conditional === "tsdFacility") return record.tsdFacility === true;
+  if (definition.conditional === "oldEnvironmentalClearance") {
+    if (!record.environmentalClearanceDate) return false;
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    return new Date(`${record.environmentalClearanceDate}T00:00:00`) < oneYearAgo;
+  }
+  return true;
+}
+
+function validScrapTraderDate_(value, label, required) {
+  const text = String(value || "");
+  if (!text && !required) return "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(`${text}T00:00:00Z`)) ||
+      new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) !== text) {
+    throw new Error(`${label} must be a valid calendar date.`);
+  }
+  return text;
+}
+
+function normalizeScrapTraderApplication_(source, isPublic) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error("Enter a valid scrap trader application.");
+  const record = {};
+  SCRAP_TRADER_FIELD_NAMES.forEach((field) => {
+    const value = source[field];
+    if (["scrapMaterials"].includes(field)) {
+      if (!Array.isArray(value)) throw new Error("Select one or more scrap material types.");
+      record[field] = [...new Set(value.map((item) => String(item)))];
+      return;
+    }
+    if (["hazardousWaste", "tsdFacility", "authorizationLetterAttached"].includes(field)) {
+      if (typeof value !== "boolean") throw new Error(`${field} must be a true or false value.`);
+      record[field] = value;
+      return;
+    }
+    record[field] = String(value ?? "").trim();
+    if (record[field].length > 2000) throw new Error("An application field exceeds the maximum length.");
+  });
+  if (!SCRAP_TRADER_APPLICATION_TYPES.includes(record.applicationType) ||
+      !SCRAP_TRADER_OWNERSHIP_TYPES.includes(record.ownershipType) ||
+      !record.companyName || !record.addressStreet || !record.addressBarangay || !record.addressCity ||
+      !record.addressProvince || !record.addressZip || !record.cellphone || !record.companyEmail ||
+      !record.materialsAndUses || !record.signatoryName || !record.signatureTypedName || !record.signatoryDesignation ||
+      !record.idPresented || !record.idNumber || !record.scrapMaterials.length ||
+      record.scrapMaterials.some((material) => !SCRAP_TRADER_MATERIALS.includes(material)) ||
+      (record.scrapMaterials.includes("Others") && !record.scrapMaterialsOther)) {
+    throw new Error("Complete the required applicant, ownership, contact, and operations details.");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.companyEmail) || record.companyEmail.length > 254 ||
+      (record.signatoryEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.signatoryEmail))) {
+    throw new Error("Enter a valid company or signatory email address.");
+  }
+  ["netWorth", "liquidatedAssets"].forEach((field) => {
+    if (record[field] && (!/^\d{1,15}(\.\d{1,2})?$/.test(record[field]) || Number(record[field]) < 0)) {
+      throw new Error(`${field === "netWorth" ? "Net worth" : "Liquidated assets"} must be a non-negative amount.`);
+    }
+  });
+  record.idIssueDate = validScrapTraderDate_(record.idIssueDate, "ID issue date", false);
+  record.idExpiryDate = validScrapTraderDate_(record.idExpiryDate, "ID expiry date", false);
+  record.environmentalClearanceDate = validScrapTraderDate_(record.environmentalClearanceDate, "Environmental clearance date", false);
+  record.applicationDate = isPublic
+    ? Utilities.formatDate(new Date(), "Asia/Manila", "yyyy-MM-dd")
+    : validScrapTraderDate_(source.applicationDate, "Application date", true);
+  record.submittedAt = isPublic ? new Date().toISOString() : String(source.submittedAt || new Date().toISOString());
+  record.declarationAccepted = source.declarationAccepted === true;
+  if (isPublic && !record.declarationAccepted) throw new Error("Accept the applicant declaration before submitting.");
+  record.applicationFee = "1200.00";
+  record.accreditationFee = "15000.00";
+  if (!isPublic) {
+    record.applicationOrNumber = String(source.applicationOrNumber || "").trim();
+    record.accreditationOrNumber = String(source.accreditationOrNumber || "").trim();
+    if (record.applicationOrNumber.length > 100 || record.accreditationOrNumber.length > 100) {
+      throw new Error("An official receipt number exceeds the maximum length.");
+    }
+  } else {
+    record.applicationOrNumber = "";
+    record.accreditationOrNumber = "";
+  }
+  record.staffRemarks = isPublic ? "" : String(source.staffRemarks || "").trim();
+  if (record.staffRemarks.length > 5000) throw new Error("Staff remarks exceed the maximum length.");
+  const sourceRequirements = Array.isArray(source.requirements) ? source.requirements : [];
+  const sourceById = new Map(sourceRequirements.map((item) => [String(item?.id || ""), item]));
+  if (sourceById.size !== sourceRequirements.length || sourceById.size > SCRAP_TRADER_REQUIREMENTS.length ||
+      sourceById.size !== SCRAP_TRADER_REQUIREMENTS.length) {
+    throw new Error("The application requirement checklist is invalid.");
+  }
+  record.requirements = SCRAP_TRADER_REQUIREMENTS.map((definition) => {
+    const item = sourceById.get(definition.id);
+    if (!item) throw new Error("The application requirement checklist is incomplete.");
+    let status = String(item.status || "Pending");
+    if (!SCRAP_TRADER_REQUIREMENT_STATUSES.includes(status)) throw new Error("A document requirement has an invalid status.");
+    if (!scrapTraderRequirementApplicable_(definition, record)) status = "Not Applicable";
+    else if (status === "Not Applicable") status = "Pending";
+    if (isPublic && status !== "Submitted") status = "Pending";
+    return {
+      id: definition.id,
+      status,
+      dateSubmitted: status === "Submitted" ? validScrapTraderDate_(item.dateSubmitted, "Document received date", false) : "",
+      validUntil: status === "Submitted" ? validScrapTraderDate_(item.validUntil, "Document validity date", false) : "",
+      remarks: isPublic ? "" : String(item.remarks || "").trim().slice(0, 1000)
+    };
+  });
+  const applicableRequirements = record.requirements.filter((item) => item.status !== "Not Applicable");
+  const submittedCount = applicableRequirements.filter((item) => item.status === "Submitted").length;
+  record.requirementsSummary = `${submittedCount} of ${applicableRequirements.length} submitted`;
+  const sourceWorkflow = Array.isArray(source.workflow) ? source.workflow : [];
+  record.workflow = SCRAP_TRADER_WORKFLOW_STAGES.map((stage, index) => {
+    const item = sourceWorkflow.find((candidate) => candidate?.stage === stage) || {};
+    if (isPublic) {
+      return { stage, status: index === 0 ? "Completed" : "Pending", assignedTo: "", date: index === 0 ? record.submittedAt : "", remarks: "" };
+    }
+    const status = String(item.status || "Pending");
+    if (!SCRAP_TRADER_STAGE_STATUSES.includes(status)) throw new Error("A processing stage has an invalid status.");
+    const date = String(item.date || "");
+    if (date && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(date)) throw new Error("A processing stage has an invalid date and time.");
+    return { stage, status, assignedTo: String(item.assignedTo || "").trim().slice(0, 200), date, remarks: String(item.remarks || "").trim().slice(0, 1000) };
+  });
+  if (isPublic) {
+    record.applicationStatus = submittedCount === applicableRequirements.length ? "FOR REVIEW" : "PENDING REQUIREMENTS";
+  } else {
+    record.applicationStatus = String(source.applicationStatus || "");
+    if (!SCRAP_TRADER_APPLICATION_STATUSES.includes(record.applicationStatus)) throw new Error("Select a valid accreditation application status.");
+  }
+  return record;
+}
+
+function scrapTraderApplicationRow_(record) {
+  const values = [
+    record.recordId, String(record.revision), record.applicationNumber, record.applicationDate,
+    record.applicationType, record.applicationStatus, record.submittedAt,
+    ...SCRAP_TRADER_FIELD_NAMES.map((field) => field === "scrapMaterials" ? JSON.stringify(record[field]) : String(record[field] ?? "")),
+    JSON.stringify(record.requirements), JSON.stringify(record.workflow), record.requirementsSummary,
+    String(record.declarationAccepted).toUpperCase(), record.staffRemarks
+  ];
+  return values.map((value) => safeSheetText_(value));
+}
+
+function nextScrapTraderApplicationNumber_(sheet) {
+  const year = Utilities.formatDate(new Date(), "Asia/Manila", "yy");
+  const key = `SCRAP_TRADER_SEQUENCE_${year}`;
+  let highest = Number(PropertiesService.getScriptProperties().getProperty(key) || 0);
+  const lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    const applicationColumn = SCRAP_TRADER_HEADERS.indexOf("Application Number") + 1;
+    const pattern = new RegExp(`^STC-(\\d{4})-${year}$`);
+    sheet.getRange(2, applicationColumn, lastRow - 1, 1).getDisplayValues().forEach(([value]) => {
+      const match = pattern.exec(value.trim());
+      if (match) highest = Math.max(highest, Number(match[1]));
+    });
+  }
+  if (highest >= 9999) throw new Error("The yearly Scrap Trader application number sequence reached 9999. Contact the administrator.");
+  const next = highest + 1;
+  PropertiesService.getScriptProperties().setProperty(key, String(next));
+  return `STC-${String(next).padStart(4, "0")}-${year}`;
+}
+
+function findScrapTraderRow_(sheet, recordId) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2 || !recordId) throw new Error("The scrap trader application no longer exists.");
+  const found = sheet.getRange(2, 1, lastRow - 1, 1).createTextFinder(recordId).matchEntireCell(true).findNext();
+  if (!found) throw new Error("The scrap trader application no longer exists. Refresh and retry.");
+  return found.getRow();
+}
+
 function getPortalData_(user) {
   const examination = readRecords_("examination");
   const weighbridge = readRecords_("weighbridge");
@@ -384,11 +645,89 @@ function getPortalData_(user) {
     weighbridge,
     examinerSchedules: readExaminerSchedules_(),
     manualPermits: readManualPermitRecords_(),
+    scrapTraderAccreditation: readScrapTraderApplications_(),
     manualPermitStaff: listManualPermitStaff_(),
     accreditations,
     currentUser: safeUser_(user),
     users: user.position.toLowerCase() === "administrator" ? listUsers_(user) : []
   };
+}
+
+function submitScrapTraderApplication_(request) {
+  const record = normalizeScrapTraderApplication_(request.record, true);
+  const emailKey = Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    record.companyEmail.toLowerCase(),
+    Utilities.Charset.UTF_8
+  )).replace(/[^A-Za-z0-9]/g, "").slice(0, 32);
+  const rateKey = `scrap-trader-request:${emailKey}`;
+  const cache = CacheService.getScriptCache();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another accreditation application is being submitted. Please try again.");
+  try {
+    const requestCount = Number(cache.get(rateKey) || 0);
+    if (requestCount >= 5) throw new Error("The application limit was reached for this email address. Please try again later.");
+    const sheet = getScrapTraderSheet_();
+    record.recordId = Utilities.getUuid();
+    record.revision = 1;
+    record.applicationNumber = nextScrapTraderApplicationNumber_(sheet);
+    const row = Math.max(sheet.getLastRow() + 1, 2);
+    sheet.getRange(row, 1, 1, SCRAP_TRADER_HEADERS.length).setValues([scrapTraderApplicationRow_(record)]);
+    SpreadsheetApp.flush();
+    cache.put(rateKey, String(requestCount + 1), 21600);
+  } finally {
+    lock.releaseLock();
+  }
+  return record;
+}
+
+function saveScrapTraderApplication_(request) {
+  const recordId = String(request.recordId || "");
+  const expectedRevision = Number(request.expectedRevision);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another accreditation record is being updated. Please retry.");
+  try {
+    const sheet = getScrapTraderSheet_();
+    let row = Math.max(sheet.getLastRow() + 1, 2);
+    let existing = null;
+    if (recordId) {
+      row = findScrapTraderRow_(sheet, recordId);
+      existing = scrapTraderRecordFromRow_(sheet.getRange(row, 1, 1, SCRAP_TRADER_HEADERS.length).getDisplayValues()[0]);
+      if (!Number.isInteger(expectedRevision) || existing.revision !== expectedRevision) {
+        throw new Error("This accreditation record changed in another session. Refresh before saving.");
+      }
+    }
+    const record = normalizeScrapTraderApplication_(request.record, false);
+    record.recordId = existing ? existing.recordId : Utilities.getUuid();
+    record.revision = existing ? existing.revision + 1 : 1;
+    record.applicationNumber = existing?.applicationNumber || nextScrapTraderApplicationNumber_(sheet);
+    record.submittedAt = existing?.submittedAt || record.submittedAt;
+    if (!existing) record.applicationDate = record.applicationDate || Utilities.formatDate(new Date(), "Asia/Manila", "yyyy-MM-dd");
+    sheet.getRange(row, 1, 1, SCRAP_TRADER_HEADERS.length).setValues([scrapTraderApplicationRow_(record)]);
+    SpreadsheetApp.flush();
+    return record;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteScrapTraderApplication_(request) {
+  const recordId = String(request.recordId || "");
+  const expectedRevision = Number(request.expectedRevision);
+  if (!recordId || !Number.isInteger(expectedRevision)) throw new Error("Refresh the accreditation record before deleting.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another accreditation record is being updated. Please retry.");
+  try {
+    const sheet = getScrapTraderSheet_();
+    const row = findScrapTraderRow_(sheet, recordId);
+    const current = scrapTraderRecordFromRow_(sheet.getRange(row, 1, 1, SCRAP_TRADER_HEADERS.length).getDisplayValues()[0]);
+    if (current.revision !== expectedRevision) throw new Error("This accreditation record changed in another session. Refresh before deleting.");
+    sheet.deleteRow(row);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { deleted: true };
 }
 
 function validStatMonth_(month) {
@@ -475,6 +814,36 @@ function getMonthlyStatReport_(request) {
   if (!lock.tryLock(20000)) throw new Error("Another monthly report is being updated. Please retry.");
   try {
     return readMonthlyStatRow_(monthlyStatRow_(monthlyStatSheet_(), month), month);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getMonthlyStatReports_(request) {
+  const year = String(request.year || "");
+  if (!/^[1-9]\d{3}$/.test(year)) throw new Error("Choose a valid report year.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Monthly reports are being updated. Please retry.");
+  try {
+    const sheet = monthlyStatSheet_();
+    if (sheet.getLastRow() < 2) return { reports: [] };
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, MONTHLY_STAT_HEADERS.length).getDisplayValues();
+    const months = rows.map((row) => row[0]).filter((month) =>
+      month.slice(0, 4) === year && validStatMonth_(month)
+    );
+    const uniqueMonths = [...new Set(months)];
+    return {
+      reports: uniqueMonths.map((month) => {
+        const item = monthlyStatRow_(sheet, month);
+        const saved = readMonthlyStatRow_(item, month);
+        return {
+          report: saved.report,
+          revision: saved.revision,
+          updatedAt: saved.updatedAt,
+          updatedBy: saved.updatedBy
+        };
+      })
+    };
   } finally {
     lock.releaseLock();
   }
@@ -749,7 +1118,8 @@ function getManualPermitSheet_() {
     if (!header && sheet.getLastColumn() < column) {
       sheet.getRange(1, column).setValue(expected);
     } else if ((expected === "Purpose" && header === "Transfer Purpose") ||
-               (expected === "Other Purpose" && header === "Other Transfer Purpose")) {
+               (expected === "Other Purpose" && header === "Other Transfer Purpose") ||
+               (expected === "Authorized Official Name and Signature" && header === "Authorised Official Name and Signature")) {
       sheet.getRange(1, column).setValue(expected);
     } else if (header !== expected) {
       throw new Error('A "Manual Permit Monitoring" supplemental column is not empty or has an unexpected header.');
@@ -1448,31 +1818,86 @@ function saveUser_(actor, request) {
   if (!isValidUsername_(username) || !name || !position || name.length > 200 || position.length > 100) {
     throw new Error("Enter a valid username, name, and position.");
   }
-  const sheet = getUserSheet_();
-  const existing = userId ? findUserById_(userId) : null;
-  if (userId && !existing) throw new Error("The account no longer exists.");
-  const conflict = findUserByUsername_(username.toLowerCase());
-  if (conflict && conflict.userId !== userId) throw new Error("That username is already in use.");
-  if ((!existing || existing.status === "Pending setup") && (password.length < 12 || password.length > 256)) {
-    throw new Error("New accounts require a password between 12 and 256 characters.");
-  }
-  if (password && (password.length < 12 || password.length > 256)) {
-    throw new Error("Passwords must be between 12 and 256 characters.");
-  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another account is being updated. Please retry.");
+  try {
+    const currentActor = findUserById_(actor.userId);
+    if (!currentActor || currentActor.status !== "Active") {
+      throw new Error("Your account is no longer active. Sign in again.");
+    }
+    requireAdministrator_(currentActor);
+    const sheet = getUserSheet_();
+    const existing = userId ? findUserById_(userId) : null;
+    if (userId && !existing) throw new Error("The account no longer exists.");
+    const conflict = findUserByUsername_(username.toLowerCase());
+    if (conflict && conflict.userId !== userId) throw new Error("That username is already in use.");
+    if ((!existing || existing.status === "Pending setup") && (password.length < 12 || password.length > 256)) {
+      throw new Error("New accounts require a password between 12 and 256 characters.");
+    }
+    if (password && (password.length < 12 || password.length > 256)) {
+      throw new Error("Passwords must be between 12 and 256 characters.");
+    }
+    if (existing && existing.status === "Active" &&
+        existing.position.toLowerCase() === "administrator" &&
+        position.toLowerCase() !== "administrator" && activeAdministratorCount_(sheet) <= 1) {
+      throw new Error("The last active administrator cannot be changed to another position.");
+    }
 
-  const salt = password ? Utilities.getUuid().replace(/-/g, "") : existing.salt;
-  const existingRow = existing ? findUserRow_(sheet, userId) : 0;
-  const createdAt = existing
-    ? sheet.getRange(existingRow, 7).getValue() || new Date()
-    : new Date();
-  const values = [
-    existing ? existing.userId : Utilities.getUuid(), username, name, email,
-    position, "Active", createdAt,
-    salt, password ? hashPassword_(password, salt) : existing.passwordHash
-  ];
-  if (existing) sheet.getRange(existingRow, 1, 1, values.length).setValues([values]);
-  else sheet.appendRow(values);
-  return { users: listUsers_(actor) };
+    const salt = password ? Utilities.getUuid().replace(/-/g, "") : existing.salt;
+    const existingRow = existing ? findUserRow_(sheet, userId) : 0;
+    const createdAt = existing
+      ? sheet.getRange(existingRow, 7).getValue() || new Date()
+      : new Date();
+    const values = [
+      existing ? existing.userId : Utilities.getUuid(), username, name, email,
+      position, "Active", createdAt,
+      salt, password ? hashPassword_(password, salt) : existing.passwordHash
+    ];
+    if (existing) sheet.getRange(existingRow, 1, 1, values.length).setValues([values]);
+    else sheet.appendRow(values);
+    return { users: listUsers_(currentActor) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function activeAdministratorCount_(sheet) {
+  if (sheet.getLastRow() < 2) return 0;
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, USER_HEADERS.length)
+    .getValues().filter((row) =>
+      String(row[4]).toLowerCase() === "administrator" && String(row[5]) === "Active"
+    ).length;
+}
+
+function deleteUser_(actor, request) {
+  requireAdministrator_(actor);
+  const userId = String(request.userId || "").trim();
+  if (!userId) throw new Error("Choose a user account to delete.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another account is being updated. Please retry.");
+  try {
+    const currentActor = findUserById_(actor.userId);
+    if (!currentActor || currentActor.status !== "Active") {
+      throw new Error("Your account is no longer active. Sign in again.");
+    }
+    requireAdministrator_(currentActor);
+    if (userId === currentActor.userId) {
+      throw new Error("You cannot delete your own account. Ask another administrator.");
+    }
+    const sheet = getUserSheet_();
+    const target = findUserById_(userId);
+    if (!target) throw new Error("The account no longer exists. Refresh the user list and try again.");
+    if (target.status === "Active" && target.position.toLowerCase() === "administrator") {
+      if (activeAdministratorCount_(sheet) <= 1) {
+        throw new Error("The last active administrator account cannot be deleted.");
+      }
+    }
+    sheet.deleteRow(findUserRow_(sheet, userId));
+    SpreadsheetApp.flush();
+    return { users: listUsers_(currentActor) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function findUserRow_(sheet, userId) {

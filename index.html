@@ -10,13 +10,16 @@
     <script src="theme-toggle.js" defer></script>
     <script src="data/fab-examination-data.js" defer></script>
     <script src="data/weighbridge-data.js" defer></script>
-    <script src="data/ead-statistical-report.js" defer></script>
+    <script src="data/ead-statistical-report-october-2026.js" defer></script>
     <script src="statistical-report.js" defer></script>
     <script src="examination-config.js" defer></script>
     <script src="manual-permit-config.js" defer></script>
+    <script src="scrap-trader-config.js" defer></script>
     <script src="assets/vendor/pdf-lib/pdf-lib.min.js" defer></script>
     <script src="data/pbi-template.js" defer></script>
     <script src="data/manual-permit-templates.js" defer></script>
+    <script src="data/scrap-trader-template.js" defer></script>
+    <script src="scrap-trader-pdf.js" defer></script>
     <script src="manual-permit-pdf.js" defer></script>
     <script src="google-sheets-config.js" defer></script>
     <script src="google-sheets-api.js" defer></script>
@@ -31,7 +34,7 @@
     <main id="auth-screen" class="public-site">
       <header class="public-header">
         <a class="brand brand-dark" id="home-brand" href="#home" aria-label="EAD Portal home">
-          <span class="brand-mark" aria-hidden="true">E</span>
+          <span class="brand-mark" aria-hidden="true"><img src="favicon.svg" alt=""></span>
           <span>EAD <b>Portal</b></span>
         </a>
         <nav class="public-nav" aria-label="Public navigation">
@@ -140,6 +143,7 @@
           <div class="public-request-actions">
             <a class="button button-primary" href="request-examination.html">Examination request <span aria-hidden="true">→</span></a>
             <a class="button button-outline" href="manual-permit.html">Manual permit application <span aria-hidden="true">→</span></a>
+            <a class="button button-outline" href="scrap-trader.html">Scrap trader accreditation <span aria-hidden="true">→</span></a>
           </div>
         </section>
 
@@ -230,7 +234,7 @@
         <div class="auth-card">
           <button id="back-to-home" class="back-home" type="button"><span aria-hidden="true">←</span> Back to home</button>
           <div class="brand brand-dark login-brand">
-            <span class="brand-mark" aria-hidden="true">E</span>
+            <span class="brand-mark" aria-hidden="true"><img src="favicon.svg" alt=""></span>
             <span>EAD <b>Management</b></span>
           </div>
           <p class="eyebrow auth-eyebrow">AUTHORIZED STAFF</p>
@@ -252,7 +256,7 @@
     <div id="app-screen" class="app-shell is-hidden">
       <aside class="sidebar" id="sidebar">
         <a class="brand brand-dark sidebar-brand" href="#" aria-label="EAD Portal home">
-          <span class="brand-mark" aria-hidden="true">E</span>
+          <span class="brand-mark" aria-hidden="true"><img src="favicon.svg" alt=""></span>
           <span>EAD <b>Portal</b></span>
         </a>
         <div class="workspace-label">WORKSPACE</div>
@@ -261,6 +265,7 @@
           <button class="nav-item" data-view="examinations"><span class="nav-icon">▤</span>Examination Monitoring</button>
           <button class="nav-item" data-view="examiner-schedule"><span class="nav-icon">▦</span>Examiner Area Assignment</button>
           <button class="nav-item" data-view="manual-permits"><span class="nav-icon">▣</span>Manual Permit Monitoring</button>
+          <button class="nav-item" data-view="scrap-trader"><span class="nav-icon">▤</span>Scrap Trader Accreditation</button>
           <button class="nav-item" data-view="weighbridge"><span class="nav-icon">▦</span>Weighbridge Monitoring</button>
           <button class="nav-item" data-view="statistical-report"><span class="nav-icon">▥</span>Statistical Report</button>
           <button class="nav-item" data-view="client-faq"><span class="nav-icon">?</span>Client FAQ</button>
@@ -331,26 +336,26 @@
 
             <div class="dashboard-context"><span id="dashboard-source">Browser preview</span><span id="dashboard-period-description">All time</span></div>
             <div class="stat-grid">
-              <article class="stat-card">
-                <div class="stat-top"><span class="stat-label">Examination rows</span><span class="stat-icon violet">▤</span></div>
+              <button class="stat-card stat-card-link stat-card-examinations" id="examination-rows-card" type="button" aria-label="View examination analytics" title="View examination analytics">
+                <div class="stat-top"><span class="stat-label">Examination rows</span><span class="stat-icon blue">▤</span></div>
                 <strong class="stat-value" id="overview-examinations">0</strong>
                 <div class="stat-foot"><span>Permit rows filed</span></div>
-              </article>
-              <article class="stat-card">
-                <div class="stat-top"><span class="stat-label">Manual permits</span><span class="stat-icon blue">▧</span></div>
+              </button>
+              <button class="stat-card stat-card-link stat-card-permits" id="manual-permits-analytics-card" type="button" aria-label="View manual permit analytics" title="View manual permit analytics">
+                <div class="stat-top"><span class="stat-label">Manual permits</span><span class="stat-icon amber">▧</span></div>
                 <strong class="stat-value" id="overview-permits">0</strong>
                 <div class="stat-foot"><span id="overview-permits-pending">0</span><span>pending staff review</span></div>
-              </article>
-              <article class="stat-card">
-                <div class="stat-top"><span class="stat-label">Weighbridge slips</span><span class="stat-icon amber">▦</span></div>
+              </button>
+              <button class="stat-card stat-card-link stat-card-weighbridge" id="weighbridge-analytics-card" type="button" aria-label="View weighbridge analytics" title="View weighbridge analytics">
+                <div class="stat-top"><span class="stat-label">Weighbridge slips</span><span class="stat-icon violet">▦</span></div>
                 <strong class="stat-value" id="overview-trips">0</strong>
                 <div class="stat-foot"><span>All listed slip rows</span></div>
-              </article>
-              <article class="stat-card">
-                <div class="stat-top"><span class="stat-label">Net cargo weighed</span><span class="stat-icon green">↗</span></div>
-                <strong class="stat-value" id="overview-cargo">0 <small>MT</small></strong>
-                <div class="stat-foot"><span>Sum of numeric net weights</span></div>
-              </article>
+              </button>
+              <button class="stat-card stat-card-link stat-card-report" type="button" data-view="statistical-report" aria-label="Open Statistical Report" title="Open Statistical Report">
+                <span class="stat-top"><span class="stat-label">Statistical Report</span><span class="stat-icon green">▥</span></span>
+                <strong class="stat-value">Open</strong>
+                <span class="stat-foot"><span>View historical reports</span></span>
+              </button>
             </div>
 
             <div class="dashboard-detail-grid">
@@ -371,30 +376,70 @@
               </section>
             </div>
 
-            <div class="charts-grid">
-              <section class="panel chart-panel bar-chart-panel">
-                <div class="panel-heading chart-heading">
-                  <div><h2>Activity over time</h2><p class="muted" id="bar-chart-subtitle">Monthly totals for the selected period</p></div>
-                  <label class="chart-select-label"><span>Measure</span><select id="chart-metric" aria-label="Chart measure"><option value="examinations">Examination rows</option><option value="permits">Manual permits</option><option value="trips">Weighbridge slips</option><option value="cargo">Net cargo (MT)</option></select></label>
+            <section id="dashboard-analytics" class="dashboard-analytics" aria-labelledby="dashboard-analytics-title">
+              <div class="dashboard-analytics-heading">
+                <div>
+                  <p class="eyebrow">DASHBOARD ANALYTICS</p>
+                  <h2 id="dashboard-analytics-title">Examination analytics</h2>
+                  <p class="muted" id="dashboard-analytics-period">Counts reflect the selected reporting period.</p>
                 </div>
-                <div class="period-tabs" role="group" aria-label="Chart time period">
-                  <button class="period-tab is-active" type="button" data-period="monthly" aria-pressed="true">Monthly</button>
-                  <button class="period-tab" type="button" data-period="quarterly" aria-pressed="false">Quarterly</button>
-                  <button class="period-tab" type="button" data-period="semiannual" aria-pressed="false">Semi-annual</button>
-                  <button class="period-tab" type="button" data-period="annual" aria-pressed="false">Annual</button>
-                </div>
-                <div class="bar-chart-wrap" id="bar-chart"></div>
-              </section>
-              <section class="panel chart-panel pie-chart-panel">
-                <div class="panel-heading">
-                  <div><h2>Examination status</h2><p class="muted">Rows in the selected reporting period</p></div>
-                </div>
-                <div class="pie-layout">
-                  <div id="status-pie" class="status-pie" role="img" aria-label="Examination status pie chart"></div>
-                  <div id="status-legend" class="pie-legend"></div>
-                </div>
-              </section>
-            </div>
+              </div>
+              <div class="charts-grid">
+                <section class="panel chart-panel bar-chart-panel">
+                  <div class="panel-heading chart-heading">
+                    <div><h2>Activity over time (bar graph)</h2><p class="muted" id="bar-chart-subtitle">Monthly totals for the selected period</p></div>
+                    <label class="chart-select-label"><span>Measure</span><select id="chart-metric" aria-label="Chart measure"><option value="examinations">Examination rows</option><option value="permits">Manual permits</option><option value="trips">Weighbridge slips</option><option value="cargo">Net cargo (MT)</option></select></label>
+                  </div>
+                  <div class="period-tabs" role="group" aria-label="Chart time period">
+                    <button class="period-tab is-active" type="button" data-period="monthly" aria-pressed="true">Monthly</button>
+                    <button class="period-tab" type="button" data-period="quarterly" aria-pressed="false">Quarterly</button>
+                    <button class="period-tab" type="button" data-period="semiannual" aria-pressed="false">Semi-annual</button>
+                    <button class="period-tab" type="button" data-period="annual" aria-pressed="false">Annual</button>
+                  </div>
+                  <div class="bar-chart-wrap" id="bar-chart"></div>
+                </section>
+                <section class="panel chart-panel pie-chart-panel">
+                  <div class="panel-heading">
+                    <div><h2 id="analytics-status-title">Examination status (pie chart)</h2><p class="muted" id="analytics-status-subtitle">Rows in the selected reporting period</p></div>
+                  </div>
+                  <div class="pie-layout">
+                    <div id="status-pie" class="status-pie" role="img" aria-label="Status pie chart"></div>
+                    <div id="status-legend" class="pie-legend"></div>
+                  </div>
+                </section>
+                <section class="panel chart-panel dashboard-line-chart-panel">
+                  <div class="panel-heading">
+                    <div><h2>Activity trend (line graph)</h2><p class="muted" id="analytics-line-chart-subtitle">Monthly examination rows</p></div>
+                  </div>
+                  <div class="bar-chart-wrap" id="dashboard-line-chart"></div>
+                </section>
+              </div>
+
+              <div class="dashboard-grid dashboard-breakdown-grid">
+                <section class="panel dashboard-breakdown-panel" aria-labelledby="analytics-category-title">
+                  <div class="panel-heading">
+                    <div><h2 id="analytics-category-title">Entries by company</h2><p class="muted" id="analytics-category-summary"></p></div>
+                  </div>
+                  <div class="table-wrap dashboard-breakdown-table-wrap">
+                    <table id="analytics-category-table" aria-label="Entries by company">
+                      <thead><tr><th id="analytics-category-column" scope="col">Company</th><th scope="col">Entries</th></tr></thead>
+                      <tbody id="analytics-category-counts"></tbody>
+                    </table>
+                  </div>
+                </section>
+                <section class="panel dashboard-breakdown-panel" aria-labelledby="analytics-status-table-title">
+                  <div class="panel-heading">
+                    <div><h2 id="analytics-status-table-title">Entries by status</h2><p class="muted" id="analytics-status-summary"></p></div>
+                  </div>
+                  <div class="table-wrap dashboard-breakdown-table-wrap">
+                    <table id="analytics-status-table" aria-label="Entries by status">
+                      <thead><tr><th scope="col">Status</th><th scope="col">Entries</th></tr></thead>
+                      <tbody id="analytics-status-counts"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </section>
 
             <div class="dashboard-grid">
               <section class="panel activity-panel">
@@ -523,12 +568,12 @@
             </div>
             <section id="examination-summary" class="examination-summary is-hidden" aria-label="Examination entry totals">
               <article class="examination-summary-card"><span>Number of entries</span><strong id="summary-total">0</strong></article>
-              <article class="examination-summary-card"><span>Completed</span><strong id="summary-completed">0</strong></article>
-              <article class="examination-summary-card"><span>Partial</span><strong id="summary-partial">0</strong></article>
-              <article class="examination-summary-card"><span>Cancelled shipment</span><strong id="summary-cancelled">0</strong></article>
-              <article class="examination-summary-card"><span>SWDF</span><strong id="summary-swdf">0</strong></article>
-              <article class="examination-summary-card"><span>Petron shipment</span><strong id="summary-petron">0</strong></article>
-              <article class="examination-summary-card"><span>For PBI processing</span><strong id="summary-pbi">0</strong></article>
+              <article class="examination-summary-card" data-status-color="completed"><span>Completed</span><strong id="summary-completed">0</strong></article>
+              <article class="examination-summary-card" data-status-color="pending"><span>Partial</span><strong id="summary-partial">0</strong></article>
+              <article class="examination-summary-card" data-status-color="attention"><span>Cancelled shipment</span><strong id="summary-cancelled">0</strong></article>
+              <article class="examination-summary-card" data-status-color="inspection"><span>SWDF</span><strong id="summary-swdf">0</strong></article>
+              <article class="examination-summary-card" data-status-color="shipment"><span>Petron shipment</span><strong id="summary-petron">0</strong></article>
+              <article class="examination-summary-card" data-status-color="progress"><span>For PBI processing</span><strong id="summary-pbi">0</strong></article>
             </section>
             <section id="weighbridge-summary" class="examination-summary is-hidden" aria-label="Weighbridge trip totals">
               <article class="examination-summary-card"><span>Number of recorded weighbridge trips</span><strong id="weighbridge-summary-total">0</strong></article>
@@ -606,7 +651,7 @@
               </div>
               <div class="table-footer"><span id="user-table-summary"></span><span>Accounts are stored in Google Sheets</span></div>
             </section>
-            <div class="sample-disclaimer"><span>i</span> Administrators assign each staff account a unique username and temporary password. Passwords are stored as salted hashes in the connected Google Sheet.</div>
+            <div class="sample-disclaimer"><span>i</span> Administrators can create, edit, and delete accounts. Deletion is permanent; the last active administrator and your own account cannot be deleted. Passwords are stored as salted hashes in the connected Google Sheet.</div>
           </section>
 
           <section class="view-panel is-hidden" id="manual-permits-view">
@@ -624,7 +669,9 @@
             <section class="examination-summary manual-permit-summary" aria-label="Manual permit request totals">
               <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="all" aria-controls="manual-permit-table" aria-pressed="true"><span>All records</span><strong id="manual-permit-total">0</strong></button>
               <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="review" aria-controls="manual-permit-table" aria-pressed="false"><span>Pending staff review</span><strong id="manual-permit-pending">0</strong></button>
-              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="issued" aria-controls="manual-permit-table" aria-pressed="false"><span>Issued / completed</span><strong id="manual-permit-issued">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="approved" aria-controls="manual-permit-table" aria-pressed="false"><span>Approved</span><strong id="manual-permit-approved">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="rejected" aria-controls="manual-permit-table" aria-pressed="false"><span>Rejected</span><strong id="manual-permit-rejected">0</strong></button>
+              <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="amended" aria-controls="manual-permit-table" aria-pressed="false"><span>Returned for amendment</span><strong id="manual-permit-amended">0</strong></button>
             </section>
             <section class="examination-summary manual-permit-type-summary" aria-label="Manual permit records by type">
               <button type="button" class="examination-summary-card manual-permit-summary-button" data-manual-permit-summary="type" data-permit-type="PBI" aria-controls="manual-permit-table" aria-pressed="false"><span>PERMIT TO BRING-IN</span><strong data-manual-permit-type-count="PBI">0</strong></button>
@@ -658,32 +705,86 @@
             <div class="sample-disclaimer" id="manual-permit-disclaimer"><span>i</span> Client submissions enter the staff review queue. Control numbers are assigned automatically when permits are issued or completed.</div>
           </section>
 
+          <section class="view-panel is-hidden" id="scrap-trader-view">
+            <div class="page-heading records-heading">
+              <div>
+                <p class="eyebrow">APPLICATIONS &amp; CERTIFICATE TRACKING</p>
+                <h1>Scrap Trader Accreditation</h1>
+                <p class="muted">Review applications, monitor document validity, and track each processing stage.</p>
+              </div>
+              <div class="heading-actions">
+                <a class="button button-outline" href="scrap-trader.html" target="_blank" rel="noreferrer">Open application form</a>
+                <button class="button button-primary" id="scrap-trader-add" type="button"><span>＋</span> Add application</button>
+              </div>
+            </div>
+            <section class="examination-summary scrap-trader-summary" aria-label="Scrap trader accreditation totals">
+              <article class="examination-summary-card"><span>Applications</span><strong id="scrap-trader-total">0</strong></article>
+              <article class="examination-summary-card scrap-summary-pending"><span>Pending requirements</span><strong id="scrap-trader-pending">0</strong></article>
+              <article class="examination-summary-card scrap-summary-expiring"><span>Expiring / expired documents</span><strong id="scrap-trader-expiring">0</strong></article>
+              <article class="examination-summary-card scrap-summary-completed"><span>Completed</span><strong id="scrap-trader-completed">0</strong></article>
+            </section>
+            <section class="panel records-panel">
+              <div class="table-toolbar">
+                <div class="table-context"><strong id="scrap-trader-count">0 applications</strong><span id="scrap-trader-source">Browser-local preview</span></div>
+                <div class="scrap-trader-controls">
+                  <select id="scrap-trader-status-filter" aria-label="Filter by application status"><option value="">All statuses</option></select>
+                  <select id="scrap-trader-type-filter" aria-label="Filter by application type"><option value="">New and renewal</option><option>New</option><option>Renewal</option></select>
+                  <label class="search-field"><span aria-hidden="true">⌕</span><input id="scrap-trader-search" type="search" placeholder="Search company, reference, applicant..." aria-label="Search scrap trader applications"></label>
+                  <button class="button button-outline" id="scrap-trader-export" type="button">Export CSV</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table id="scrap-trader-table">
+                  <thead><tr><th>Application no.</th><th>Date filed</th><th>Company</th><th>Type</th><th>Documents</th><th>Application status</th><th>Current stage</th><th>Actions</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </section>
+            <div class="sample-disclaimer"><span>i</span> Connected records are stored in the Scrap Trader Accreditation tab. Preview records remain in this browser and are not shared.</div>
+          </section>
+
           <section class="view-panel is-hidden" id="statistical-report-view">
             <div class="page-heading records-heading">
               <div>
-                <p class="eyebrow">HISTORICAL STATISTICS</p>
+                <p class="eyebrow">HISTORICAL &amp; CURRENT REPORTS</p>
                 <h1>EAD Statistical Report</h1>
-                <p class="muted">Historical statistics and saved monthly reports, shown separately.</p>
+                <p class="muted">Historical year-end summaries and monthly workbook and shared reports.</p>
               </div>
               <div class="heading-actions">
-                <a class="button button-outline" href="EAD%20Statistical%20Report%202019-2026.xlsx" download>Download full Excel report</a>
+                <a class="button button-outline" href="EAD%20DATA/2026%20REPORTS/STAT%20REPORT/EAD%20STAT%20REPORT%20AS%20OF%20OCTOBER%202026.xlsx" download>Download October 2026 Excel report</a>
               </div>
             </div>
             <div class="stat-report-notice">
-              <strong>Historical snapshot, not live monitoring data.</strong>
-              2026 covers January–October only. A dash means unavailable or not applicable, not zero.
-              Constructive quantities and PHP values include all purposes in the source sheets and may not match the published transaction totals.
+              <strong>October 2026 workbook snapshot.</strong>
+              Export figures cover Domestic Oriented / Re-export; import figures cover Domestic Oriented; constructive reports include all types. Counts and values match the report tabs. Export and import invoice values have no currency label; USD and PHP are shown only where the workbook explicitly provides them. Saved shared monthly reports update only their matching month in the report view.
             </div>
+            <section class="panel records-panel stat-report-panel" aria-labelledby="historical-annual-heading">
+              <div class="table-toolbar"><div class="table-context"><strong id="historical-annual-heading">Historical year-end summaries (2019–2025)</strong></div></div>
+              <p class="monitoring-period-note">Figures are imported from the selected year-end workbook report tabs. Export/import invoice values are reproduced as reported; the source does not identify a currency consistently. A dash means not reported, not zero. The year-specific filters and gaps are stated in the final column.</p>
+              <div class="table-wrap stat-report-table-wrap"><table id="stat-report-historical-annual"><thead></thead><tbody></tbody></table></div>
+            </section>
+            <section class="panel records-panel stat-report-panel" aria-labelledby="historical-constructive-heading">
+              <div class="table-toolbar"><div class="table-context"><strong id="historical-constructive-heading">Constructive import/export summaries</strong></div></div>
+              <p class="monitoring-period-note">Only source values and transaction counts are shown. USD is identified only when the workbook report tab says USD; December-only or Domestic-Oriented-only figures are not full-year totals.</p>
+              <div class="table-wrap stat-report-table-wrap"><table id="stat-report-historical-constructive"><thead></thead><tbody></tbody></table></div>
+            </section>
+            <section class="panel records-panel stat-report-panel" aria-labelledby="historical-trucks-heading">
+              <div class="table-toolbar"><div class="table-context"><strong id="historical-trucks-heading">Truck counts by report category</strong></div></div>
+              <p class="monitoring-period-note">Per-category totals from EAD-ET-01 are shown; no combined total is inferred because the workbooks' separate total blocks do not consistently reconcile. The 2022 IMPEX workbook has no EAD-ET-01 tab, and 2019–2021 truck tabs do not list Transfer Notification.</p>
+              <div class="table-wrap stat-report-table-wrap"><table id="stat-report-historical-trucks"><thead></thead><tbody></tbody></table></div>
+            </section>
             <div class="stat-report-filters panel">
-              <label class="field"><span>Year</span><select id="stat-report-year"><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option></select></label>
-              <label class="field"><span>View</span><select id="stat-report-period"><option value="monthly">Monthly</option><option value="annual">Yearly</option></select></label>
-              <label class="field"><span>Month</span><select id="stat-report-month"><option value="">All months</option><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select></label>
+              <label class="field"><span>Year</span><input id="stat-report-year" type="number" min="1000" max="9999" step="1" value="2026"></label>
+              <label class="field"><span>View</span><select id="stat-report-period"><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label>
+              <label class="field"><span>Month</span><select id="stat-report-month"><option value="">All months</option></select></label>
               <label class="field"><span>Category</span><select id="stat-report-category"><option value="">All categories</option><option>Import</option><option>Export</option><option>Constructive import</option><option>Constructive export</option><option>Trucks</option></select></label>
+              <button class="button button-outline" id="stat-report-refresh" type="button">Refresh saved reports</button>
             </div>
+            <p id="stat-report-source-status" class="monitoring-period-note" role="status" aria-live="polite"></p>
             <p id="stat-report-error" class="stat-report-error is-hidden" role="alert"></p>
             <section id="stat-report-dashboard" class="stat-dashboard" aria-labelledby="stat-dashboard-heading">
               <div class="stat-dashboard-heading">
-                <div><p class="eyebrow">HISTORICAL SNAPSHOT</p><h2 id="stat-dashboard-heading">Report overview</h2></div>
+                <div><p class="eyebrow">STATISTICAL REPORT</p><h2 id="stat-dashboard-heading">Report overview</h2></div>
                 <p id="stat-dashboard-period" class="muted"></p>
               </div>
               <div class="stat-dashboard-grid">
@@ -692,16 +793,33 @@
                 <div class="stat-card"><span class="stat-label">Reported value (USD)</span><strong class="stat-value" id="stat-dashboard-usd">—</strong><span class="stat-foot">Trade categories only</span></div>
               </div>
               <div class="panel stat-dashboard-breakdown">
-                <h3>Transactions by category</h3>
+                <h3 id="stat-dashboard-breakdown-title">Transactions by category (bar graph)</h3>
                 <div id="stat-dashboard-breakdown"></div>
                 <p class="dashboard-detail-note">Totals include available values only. Coverage varies; see the summary table and source data issues below.</p>
+              </div>
+              <div class="stat-report-charts-grid">
+                <section class="panel stat-report-chart-panel" aria-labelledby="stat-report-pie-title">
+                  <div class="panel-heading">
+                    <div><h2 id="stat-report-pie-title">Transactions by category (pie chart)</h2><p class="muted" id="stat-report-pie-note">Available counts only; trucks are a separate measure.</p></div>
+                  </div>
+                  <div class="pie-layout">
+                    <div id="stat-report-category-pie" class="status-pie" role="img" aria-label="Statistical report transaction breakdown"></div>
+                    <div id="stat-report-category-legend" class="pie-legend"></div>
+                  </div>
+                </section>
+                <section class="panel stat-report-chart-panel" aria-labelledby="stat-report-trend-title">
+                  <div class="panel-heading">
+                    <div><h2 id="stat-report-trend-title">Monthly count trend (line graph)</h2><p class="muted" id="stat-report-trend-note"></p></div>
+                  </div>
+                  <div id="stat-report-trend-chart" class="bar-chart-wrap"></div>
+                </section>
               </div>
             </section>
             <section class="panel monthly-stat-dashboard" aria-labelledby="monthly-stat-dashboard-heading">
               <div class="stat-dashboard-heading">
                 <div><p class="eyebrow">SAVED SHARED REPORT</p><h2 id="monthly-stat-dashboard-heading">Monthly report overview</h2></div>
               </div>
-              <p class="dashboard-detail-note">Load a saved month to see its figures. These reports are separate from the historical snapshot above.</p>
+              <p class="dashboard-detail-note">Load a saved month to see its figures. Saved months also appear in the year-filtered summary above without changing other months.</p>
               <div class="monthly-stat-load">
                 <label class="field"><span>Report month</span><input id="monthly-stat-month" type="month"></label>
                 <button class="button button-outline" id="monthly-stat-load" type="button">Load month</button>
@@ -710,7 +828,7 @@
               <div id="monthly-stat-dashboard-content" role="status">No saved monthly report loaded.</div>
               <details class="monthly-stat-entry" id="monthly-stat-entry">
                 <summary>Enter or edit a monthly report</summary>
-                <p>Blank fields mean unavailable, not zero. The dashboard shows saved values, not unsaved edits.</p>
+                <p>Saving updates only the selected month; all other months remain unchanged. Blank fields mean unavailable, not zero. The dashboard shows saved values, not unsaved edits.</p>
                 <form id="monthly-stat-form" class="is-hidden">
                   <h2 id="monthly-stat-heading"></h2>
                   <p>Enter non-negative values; quantities may use multiple units. Leave unavailable values blank.</p>
@@ -727,7 +845,7 @@
             </section>
             <section class="panel records-panel stat-report-panel" aria-labelledby="impex-report-heading">
               <div class="table-toolbar"><div class="table-context"><strong id="impex-report-heading">IMPEX Report</strong></div></div>
-              <p class="monitoring-period-note">Detailed examination snapshot records for the selected year. The month and category filters above apply only to historical statistics, not this table.</p>
+              <p class="monitoring-period-note">Detailed examination snapshot records for the selected year. The month and category filters above apply only to the workbook report tables, not this IMPEX detail table.</p>
               <div class="impex-filters" style="margin-bottom: 1.5rem; padding: 1rem; background-color: rgba(0, 0, 0, 0.02); border-radius: 0.5rem;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
                   <div>
@@ -776,33 +894,21 @@
             </section>
             <div id="stat-report-content">
               <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-summary-heading">
-                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-summary-heading">Transactions, trucks and USD values</strong></div></div>
-                <p class="monitoring-period-note">Counts and USD values follow the published IMPEX summary. Truck counts sum LCL, 20-, 40- and 45-foot entries and exclude vessels.</p>
+                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-summary-heading">October 2026 counts and reported USD values</strong></div></div>
+                <p class="monitoring-period-note">Truck counts sum the reported LCL, 20-foot, 40-foot and 45-foot entries and exclude vessels. Import and export invoice values are listed separately without assigning a currency.</p>
                 <div class="table-wrap stat-report-table-wrap"><table id="stat-report-summary"><thead></thead><tbody></tbody></table></div>
               </section>
-              <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-quantity-heading">
-                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-quantity-heading">Source quantities by unit</strong></div></div>
-                <p class="monitoring-period-note">Numeric source quantities only. Units are shown separately and are not interchangeable; missing or non-numeric entries are excluded.</p>
-                <div class="table-wrap stat-report-table-wrap"><table id="stat-report-quantities"><thead></thead><tbody></tbody></table></div>
-                <div class="table-footer">
-                  <span id="stat-report-quantity-count" role="status"></span>
-                  <div class="pager">
-                    <button class="button button-outline" id="stat-report-quantity-previous" type="button">Previous</button>
-                    <span id="stat-report-quantity-page"></span>
-                    <button class="button button-outline" id="stat-report-quantity-next" type="button">Next</button>
-                  </div>
-                </div>
+              <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-details-heading">
+                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-details-heading">Workbook report details by enterprise</strong></div></div>
+                <p class="monitoring-period-note">Invoice values are reproduced as reported. The export and import report tabs do not specify a currency; constructive report values are explicitly split into PHP and USD.</p>
+                <div class="table-wrap stat-report-table-wrap"><table id="stat-report-details"><thead></thead><tbody></tbody></table></div>
               </section>
-              <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-peso-heading">
-                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-peso-heading">Constructive source values (PHP)</strong></div></div>
-                <p class="monitoring-period-note">Numeric source-sheet values only, including all purposes; not necessarily the same records as the published USD totals.</p>
-                <div class="table-wrap stat-report-table-wrap"><table id="stat-report-pesos"><thead></thead><tbody></tbody></table></div>
+              <section class="panel records-panel stat-report-panel" aria-labelledby="stat-report-trucks-heading">
+                <div class="table-toolbar"><div class="table-context"><strong id="stat-report-trucks-heading">Truck examinations by type and container</strong></div></div>
+                <p class="monitoring-period-note">October totals from EAD-ET-01. Vessel counts are excluded from these container totals.</p>
+                <div class="table-wrap stat-report-table-wrap"><table id="stat-report-trucks"><thead></thead><tbody></tbody></table></div>
               </section>
-              <details class="panel stat-report-issues">
-                <summary>Source data issues for this selection</summary>
-                <div id="stat-report-issues" role="status"></div>
-              </details>
-              <p class="sample-disclaimer">The Excel download contains the full report, source paths and definitions. It is not filtered by the selections above.</p>
+              <p class="sample-disclaimer">The Excel download contains the complete October workbook, including its source sheets and report tabs.</p>
             </div>
           </section>
 
@@ -843,10 +949,10 @@
               </div>
             </div>
             <section class="examination-summary examiner-schedule-summary" aria-label="Daily examiner schedule totals">
-              <article class="examination-summary-card"><span>Assignments</span><strong id="examiner-schedule-total">0</strong></article>
-              <article class="examination-summary-card"><span>Scheduled</span><strong id="examiner-schedule-on-duty">0</strong></article>
-              <article class="examination-summary-card"><span>Relievers</span><strong id="examiner-schedule-relievers">0</strong></article>
-              <article class="examination-summary-card"><span>On leave</span><strong id="examiner-schedule-on-leave">0</strong></article>
+              <article class="examination-summary-card schedule-summary-assignment"><span>Assignments</span><strong id="examiner-schedule-total">0</strong></article>
+              <article class="examination-summary-card schedule-summary-scheduled"><span>Scheduled</span><strong id="examiner-schedule-on-duty">0</strong></article>
+              <article class="examination-summary-card schedule-summary-reliever"><span>Relievers</span><strong id="examiner-schedule-relievers">0</strong></article>
+              <article class="examination-summary-card schedule-summary-leave"><span>On leave</span><strong id="examiner-schedule-on-leave">0</strong></article>
             </section>
             <section class="panel examiner-schedule-board-panel">
               <div class="examiner-schedule-toolbar">
@@ -1065,6 +1171,39 @@
           <label class="field modal-wide-field"><span>Duty status</span><select name="dutyStatus" required><option value="">Select duty status</option></select></label>
           <div class="modal-actions"><button class="button button-outline" id="examiner-schedule-cancel" type="button">Cancel</button><button class="button button-primary" id="examiner-schedule-save" type="submit">Save assignment</button></div>
         </form>
+      </section>
+    </div>
+    <div id="scrap-trader-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal scrap-trader-modal" role="dialog" aria-modal="true" aria-labelledby="scrap-trader-modal-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">APPLICATION &amp; PROCESSING RECORD</p><h2 id="scrap-trader-modal-title">Add accreditation application</h2></div>
+          <button id="scrap-trader-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button>
+        </div>
+        <form id="scrap-trader-staff-form">
+          <input name="recordId" type="hidden">
+          <input name="revision" type="hidden">
+          <div id="scrap-trader-staff-fields" class="scrap-trader-staff-fields"></div>
+          <p class="modal-note scrap-trader-modal-note">Processing targets follow the supplied workbook: receiving 60 minutes; evaluation 4 working days; drafting 3 hours; recommendation and endorsement 4 hours each; ODA/OAD 1 working day; advise and payment 40 minutes.</p>
+          <div class="modal-actions">
+            <button class="button button-danger is-hidden" id="scrap-trader-delete" type="button">Delete application</button>
+            <button class="button button-outline" id="scrap-trader-cancel" type="button">Cancel</button>
+            <button class="button button-primary" id="scrap-trader-save" type="submit">Save application</button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <div id="scrap-trader-print-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal print-request-modal" role="dialog" aria-modal="true" aria-labelledby="scrap-trader-print-title">
+        <div class="modal-heading print-request-controls">
+          <div><p class="eyebrow" id="scrap-trader-print-reference">EAD-FM-031 Rev. 00</p><h2 id="scrap-trader-print-title">Scrap Trader Accreditation application</h2></div>
+          <div class="print-request-buttons">
+            <a class="button button-primary is-hidden" id="scrap-trader-pdf-open" target="_blank" rel="noopener noreferrer">Open printable PDF</a>
+            <button class="button button-outline" id="scrap-trader-pdf-download" type="button" disabled>Download PDF</button>
+            <button id="scrap-trader-print-close" class="icon-button" type="button" aria-label="Close printable form">×</button>
+          </div>
+        </div>
+        <div id="scrap-trader-print-fields" class="manual-permit-print-fields"></div>
+        <p class="modal-note print-request-note">The printable form is populated from the saved application. Open the PDF to review it and use the PDF viewer's Print control.</p>
       </section>
     </div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

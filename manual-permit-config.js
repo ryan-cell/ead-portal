@@ -46,7 +46,7 @@ window.EAD_MANUAL_PERMIT = Object.freeze({
   clientFields: [
     { name: "clientName", label: "Client name", type: "text", required: true },
     { name: "clientEmail", label: "Client email", type: "email", required: true },
-    { name: "officialNameAndSignature", label: "Authorised Official Name and Signature", type: "text" },
+    { name: "officialNameAndSignature", label: "Authorized Official Name and Signature", type: "text" },
     { name: "clientPhone", label: "Contact number", type: "tel" },
     { name: "permitType", label: "Permit / transaction type", type: "select", options: "permitTypes", required: true },
     { name: "purpose", label: "Purpose", type: "select", options: "transferPurposes", conditional: "transfer" },
@@ -74,7 +74,7 @@ window.EAD_MANUAL_PERMIT = Object.freeze({
     { name: "pesoValue", label: "Previous application total in pesos", type: "text" },
     { name: "controlNumber", label: "EAD control number (automatic)", type: "text", readonly: true },
     { name: "status", label: "Permit status", type: "select", options: "statuses", required: true },
-    { name: "encoder", label: "Reviewed By", type: "text" },
+    { name: "encoder", label: "Reviewed By", type: "staff" },
     { name: "recommendedBy", label: "Recommended by", type: "staff" },
     { name: "approver", label: "Approved by", type: "staff" },
     { name: "recommendedDate", label: "Date recommended", type: "date" },
