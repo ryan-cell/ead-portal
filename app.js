@@ -3883,7 +3883,7 @@ function openExaminationPrintView(record) {
     ? new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]))
       .toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" })
     : date;
-  const timeMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value(22));
+  const timeMatch = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(window.EAD_EXAMINATION_FORM.parseTime(value(22)) || "");
   const requestTime = timeMatch
     ? `${String(Number(timeMatch[1]) % 12 || 12).padStart(2, "0")}:${timeMatch[2]}`
     : "";
@@ -3899,23 +3899,24 @@ function openExaminationPrintView(record) {
   const barcode = /^ERF-\d+-\d{2}$/i.test(controlNumber)
     ? window.EADBarcode.toSvg(controlNumber)
     : "";
-  const shipmentType = value(8).toUpperCase().replace(/[^A-Z]/g, "");
   const checkOption = (label, checked) => `
     <span class="request-print-option"><span class="request-print-checkbox">${checked ? "✓" : ""}</span>${label}</span>`;
-  const printLine = (label, content, className = "") => `
-    <div class="request-print-line ${className}">
-      <span class="request-print-label">${label}</span>
-      <span class="request-print-value">${content ? escapeHtml(content) : "&nbsp;"}</span>
-    </div>`;
-  const packageOption = (label, index) => {
-    const count = value(index);
-    const selected = count !== "" && (!Number.isFinite(Number(count)) || Number(count) > 0);
-    return `<span class="request-print-package">${checkOption(label, selected)}${selected ? `<small>${escapeHtml(count)}</small>` : ""}</span>`;
-  };
-  const permits = controlNumber
-    ? [...new Set(fabSheetRecords.filter((item) => item[`column${fabControlNumberIndex}`] === controlNumber)
-      .map((item) => String(item.column9 || "").trim()).filter(Boolean))]
-    : [value(9)].filter(Boolean);
+  const requestRecords = controlNumber
+    ? [record, ...fabSheetRecords.filter((item) => String(item[`column${fabControlNumberIndex}`] || "").trim() === controlNumber)]
+    : [record];
+  const permits = [...new Set(requestRecords.map((item) => String(item.column9 || "").trim()).filter(Boolean))];
+  const shipmentTypes = [...new Set(requestRecords.map((item) => String(item.column8 || "").trim().toUpperCase()).filter(Boolean))];
+  const selectedTransport = [14, 15, 16, 17, 18].filter((index) => Number(value(index)) > 0);
+  const shipmentRows = [
+    ["IMPORT", "IMPORT"], ["EXPORT", "EXPORT"], ["FARM-IN", "FARM-IN"], ["FARM-OUT", "FARM-OUT"],
+    ["INTRA ZONE SALE/TRANSFER", "INTRA ZONESALE/TRANSFER"],
+    ...(shipmentTypes.includes("SCRAP/WASTE DISPOSAL") ? [["SCRAP/WASTE DISPOSAL", "SCRAP/WASTE DISPOSAL"]] : [])
+  ].map(([label, type]) => {
+    const matches = requestRecords.filter((item) => String(item.column8 || "").trim().toUpperCase() === type);
+    const count = new Set(matches.map((item) => String(item.column9 || "").trim()).filter(Boolean)).size;
+    return `<tr><th>${label}</th>${[14, 15, 16, 17].map((index) =>
+      `<td>${shipmentTypes.length === 1 && matches.length && selectedTransport.length === 1 && selectedTransport[0] === index ? escapeHtml(value(20)) : ""}</td>`).join("")}<td>${count || ""}</td></tr>`;
+  }).join("");
   const permitRows = Array.from({ length: Math.max(10, permits.length) }, (_, index) => `
     <tr>
       <td>${permits[index] ? escapeHtml(permits[index]) : "&nbsp;"}</td>
@@ -3924,8 +3925,15 @@ function openExaminationPrintView(record) {
   const vessel = value(18);
   const vesselSelected = vessel !== "" && (!Number.isFinite(Number(vessel)) || Number(vessel) > 0);
   const carrier = vesselSelected || value(19) ? `Vessel${value(19) ? `: ${value(19)}` : ""}` : "";
+  const remarks = [
+    permits.length === 1 ? `Permit number: ${permits[0]}` : permits.length > 1 ? "Permit numbers: see attached table." : "",
+    (shipmentTypes.length > 1 || selectedTransport.length > 1) && selectedTransport.some((index) => index !== 18)
+      ? `Truck types: ${selectedTransport.filter((index) => index !== 18).map((index) => ["LCL", "20’", "40’", "45’"][index - 14]).join(", ")}; total trucks: ${value(20) || "not specified"}`
+      : ""
+  ].filter(Boolean).join(" | ");
   fields.innerHTML = `
     <section class="request-print-page" aria-label="Examination request form">
+      <h3 class="request-print-title">EXAMINATION REQUEST FORM</h3>
       <header class="request-print-header">
         <img src="assets/print/fab-logo.jpeg" alt="Freeport Area of Bataan logo">
         <div class="request-print-agency">
@@ -3935,68 +3943,53 @@ function openExaminationPrintView(record) {
         </div>
         <div class="request-print-reference"><span>REFERENCE NO.</span><strong>${escapeHtml(referenceNumber)}</strong>${barcode ? `<div class="request-print-barcode">${barcode}</div>` : ""}</div>
       </header>
-      <h3 class="request-print-title">EXAMINATION REQUEST FORM</h3>
       <p class="request-print-instructions">Instructions: Please accomplish this form by providing the required information on appropriate spaces and submit to EAD for assigning of examiner.</p>
       <div class="request-print-schedule">
-        ${checkOption("OVERTIME", false)}${checkOption("REGULAR", false)}
+        ${checkOption("REGULAR", false)}${checkOption("OVERTIME", false)}
       </div>
-      <div class="request-print-form-grid request-print-client-fields">
-        ${printLine("COMPANY", value(3), "request-print-company")}
-        ${printLine("DATE FILED", filedDate, "request-print-date")}
-        ${printLine("BROKERAGE / FORWARDER (if applicable)", value(4), "request-print-brokerage")}
-        ${printLine("NAME OF BROKER / COMPANY REPRESENTATIVE", value(5), "request-print-representative")}
-        ${printLine("TIME OF ARRIVAL / DEPARTURE", "", "request-print-arrival")}
-        ${printLine("SIGNATURE", "", "request-print-signature")}
-        ${printLine("TYPE OF CARRIER", carrier, "request-print-carrier")}
-        <div class="request-print-shipment">
-          <span class="request-print-label">SHIPMENT</span>
-          <div class="request-print-options">
-            ${checkOption("IMPORT", shipmentType === "IMPORT")}
-            ${checkOption("EXPORT", shipmentType === "EXPORT")}
-            ${checkOption("FARM-IN", shipmentType === "FARMIN")}
-            ${checkOption("FARM-OUT", shipmentType === "FARMOUT")}
-            ${checkOption("INTRA ZONE SALE / TRANSFER", shipmentType.includes("INTRAZONE"))}
-          </div>
-        </div>
-        ${printLine("NUMBER OF DOCUMENTS", "", "request-print-documents")}
-        <div class="request-print-packages">
-          <span class="request-print-label">SHIPMENT SIZE</span>
-          ${[["LCL", 14], ["20’", 15], ["40’", 16], ["45’", 17]].map(([label, index]) => packageOption(label, index)).join("")}
-        </div>
-        <div class="request-print-service">
-          <span class="request-print-label">SERVICE REQUIRED AT</span>
-          <span class="request-print-service-value">${escapeHtml(value(21)) || "&nbsp;"}</span>
-          <span class="request-print-label">DATE</span>
-          <span class="request-print-service-value">${escapeHtml(requestDate) || "&nbsp;"}</span>
-          <span class="request-print-label">TIME</span>
-          <span class="request-print-service-value">${escapeHtml(requestTime) || "&nbsp;"}</span>
-          ${checkOption("AM", requestPeriod === "AM")}${checkOption("PM", requestPeriod === "PM")}
-        </div>
-      </div>
-      <table class="request-print-permits">
-        <thead><tr><th>PERMIT NUMBER</th><th>TIME ATTENDED</th><th>TIME FINISHED</th><th>REMARKS</th></tr></thead>
-        <tbody>${permitRows}</tbody>
+      <table class="request-print-form">
+        <colgroup><col style="width:21%"><col style="width:34%"><col style="width:21%"><col style="width:24%"></colgroup>
+        <tbody>
+          <tr><th>COMPANY</th><td>${escapeHtml(value(3))}</td><th>DATE FILED</th><td>${escapeHtml(filedDate)}</td></tr>
+          <tr><th>BROKERAGE/FORWARDER<br>(if applicable)</th><td>${escapeHtml(value(4))}</td><th>NAME OF BROKER/COMPANY REPRESENTATIVE</th><td>${escapeHtml(value(5))}</td></tr>
+          <tr><th>TIME OF ARRIVAL/DEPARTURE</th><td></td><th>SIGNATURE</th><td></td></tr>
+          <tr><th colspan="4" class="request-print-centered">TYPE OF CARRIER ${escapeHtml(carrier)}</th></tr>
+        </tbody>
+      </table>
+      <table class="request-print-form request-print-shipment-table">
+        <colgroup><col style="width:21%"><col style="width:13.5%"><col style="width:13.5%"><col style="width:13.5%"><col style="width:13.5%"><col style="width:25%"></colgroup>
+        <thead><tr><th rowspan="2">SHIPMENT</th><th colspan="4">NUMBER OF TRUCKS</th><th rowspan="2">NUMBER OF DOCUMENTS</th></tr>
+        <tr><th>LCL</th><th>20’</th><th>40’</th><th>45’</th></tr></thead>
+        <tbody>${shipmentRows}</tbody>
+      </table>
+      <table class="request-print-form">
+        <tbody>
+          <tr><th>SERVICE REQUIRED AT</th><td>${escapeHtml(value(21))}</td><th>DATE</th><td>${escapeHtml(requestDate)}</td><th>TIME</th><td>${escapeHtml(requestTime)} ${checkOption("AM", requestPeriod === "AM")} ${checkOption("PM", requestPeriod === "PM")}</td></tr>
+          <tr><th>REMARKS</th><td colspan="5">${escapeHtml(remarks)}</td></tr>
+        </tbody>
       </table>
       <div class="request-print-staff">
-        <strong>DO NOT WRITE ANYTHING BEYOND THIS POINT (TO BE FILLED OUT BY EAD PERSONNEL ONLY)</strong>
-        <div class="request-print-form-grid">
-          ${printLine("ASSIGNED EXAMINER", "", "request-print-assigned")}
-          ${printLine("APPROVED BY", "", "request-print-approved")}
-        </div>
-        <p class="request-print-instructions">Instructions: Kindly submit this form to your assigned examiner prior to inspection.</p>
-        <div class="request-print-form-grid request-print-staff-details">
-          <div class="request-print-examined"><span class="request-print-label">EXAMINED</span>${checkOption("NO", false)}${checkOption("YES", false)}</div>
-          ${printLine("TIME ATTENDED", "", "request-print-attended")}
-          ${printLine("TIME FINISHED", "", "request-print-finished")}
-          ${printLine("SIGNATURE", "", "request-print-staff-signature")}
-          ${printLine("REMARKS", "", "request-print-staff-remarks")}
-        </div>
+        <table class="request-print-form">
+          <tbody>
+            <tr><th colspan="6" class="request-print-centered">DO NOT WRITE ANYTHING BEYOND THIS POINT (TO BE FILLED OUT BY EAD PERSONNEL ONLY)</th></tr>
+            <tr><th>ASSIGNED EXAMINER</th><td colspan="2"></td><th>APPROVED BY</th><td colspan="2"></td></tr>
+            <tr><td colspan="6"><em>Instructions: Kindly submit this form to your assigned examiner prior to inspection.</em></td></tr>
+            <tr><th>EXAMINED</th><td>${checkOption("Y", false)} ${checkOption("N", false)}</td><th>TIME ATTENDED</th><td></td><th>TIME FINISHED</th><td></td></tr>
+            <tr><th>REMARKS</th><td colspan="3"></td><th>SIGNATURE</th><td></td></tr>
+          </tbody>
+        </table>
       </div>
       <footer class="request-print-footer">
         <strong>EAD-FM-008 Rev. 02</strong><span>Date Effective: 01 January 2023</span>
         <p>Privacy Notice: The Authority of the Freeport Area of Bataan (AFAB) ensures that the data gathered in this form are held under strict confidentiality in accordance with the R.A. 10173 otherwise known as the Data Privacy Act of 2012.</p>
       </footer>
-    </section>`;
+    </section>
+    ${permits.length > 1 ? `<section class="request-print-continuation" aria-label="Permit numbers">
+      <table class="request-print-permits">
+        <thead><tr><th>PERMIT NUMBER</th><th>TIME ATTENDED</th><th>TIME FINISHED</th><th>REMARKS</th></tr></thead>
+        <tbody>${permitRows}</tbody>
+      </table>
+    </section>` : ""}`;
   document.querySelector("#print-request-title").textContent = `Examination Request · ${controlNumber}`;
   document.querySelector("#print-request-modal").classList.remove("is-hidden");
 }
@@ -4006,8 +3999,11 @@ function closeExaminationPrintView() {
 }
 
 function printExaminationRequest() {
+  document.body.classList.add("printing-examination-request");
   window.print();
 }
+
+window.addEventListener("afterprint", () => document.body.classList.remove("printing-examination-request"));
 
 async function handleExaminationFormSubmit(event) {
   event.preventDefault();
