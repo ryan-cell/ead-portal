@@ -177,6 +177,7 @@ if (window.EAD_SHEETS_API_URL) {
 
 requestForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  document.querySelector("#request-barcode-panel").hidden = true;
   uppercaseFormText(requestForm);
   validatePermitNumbers();
   if (!requestForm.reportValidity()) return;
@@ -223,6 +224,11 @@ requestForm.addEventListener("submit", async (event) => {
       });
       requestForm.elements.namedItem("column2").value = result.controlNumber;
       const confirmed = result.requestVersion === 6 && result.permitCount === permits.length;
+      if (confirmed) {
+        document.querySelector("#request-barcode-code").innerHTML = window.EADBarcode.toSvg(result.controlNumber);
+        document.querySelector("#request-barcode-reference").textContent = result.controlNumber;
+        document.querySelector("#request-barcode-panel").hidden = false;
+      }
       requestConfirmation.textContent = !confirmed
         ? `Your request was submitted with control number ${result.controlNumber}, but the server did not confirm all request details. Contact EAD with this number; do not resubmit. An administrator must update the backend.`
         : result.emailSent
@@ -237,8 +243,8 @@ requestForm.addEventListener("submit", async (event) => {
       requestConfirmation.textContent = `Your request could not be confirmed: ${error.message} If the save was uncertain or timed out, contact EAD before submitting again.`;
     }
   } else {
-    requestConfirmation.textContent = "The form is complete, but this demonstration does not send or save your information. Contact EAD directly to file an official examination request.";
-    popupMessage = "This is a demonstration form only. Your request was not sent or saved.";
+    requestConfirmation.textContent = "Preview mode only: your request was not sent or saved, so no control number or barcode was issued. Connect the Google Sheets backend to enable official submissions.";
+    popupMessage = "Preview mode only. Your request was not sent or saved, so no control number or barcode was issued.";
   }
   submitButton.disabled = false;
   submitButton.textContent = "Submit examination request";

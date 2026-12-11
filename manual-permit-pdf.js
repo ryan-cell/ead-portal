@@ -5,7 +5,6 @@ async function createManualPermitPdf(type, values) {
   const pdf = await PDFLib.PDFDocument.load(template);
   if (pdf.getPageCount() !== (isBringPermit ? 2 : 1)) throw new Error(`The ${type} template has an unexpected number of pages.`);
   const font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
   const characterSpacing = 0.2;
   const pages = pdf.getPages();
   const itemFields = ["commodityDescription", "quantity", "unitOfMeasure"];
@@ -14,6 +13,9 @@ async function createManualPermitPdf(type, values) {
   const pesoValues = String(values.itemPesoValues || "").split(";").map((item) => item.trim());
   const itemCount = Math.max(...lists.map((items) => items.length));
   const firstPageRows = type === "PBI" ? 7 : 5;
+  if (!isBringPermit && itemCount > 10) {
+    throw new Error("This form can print at most 10 commodity items. Reduce the number of items before printing.");
+  }
   if (isBringPermit) {
     const continuationCount = Math.ceil(Math.max(0, itemCount - firstPageRows) / 36);
     while (pages.length < continuationCount + 1) {
@@ -36,8 +38,10 @@ async function createManualPermitPdf(type, values) {
     if (!singleLine) return;
     let size = maxSize;
     while (size > 6 && textWidth(singleLine, size) > width) size -= 0.5;
-    const shown = textWidth(singleLine, size) <= width ? singleLine : "See supplement";
-    page.drawText(shown, { x, y, size, font, maxWidth: width, characterSpacing });
+    if (textWidth(singleLine, size) > width) {
+      throw new Error(`This value is too long to fit on the form: "${singleLine.slice(0, 40)}${singleLine.length > 40 ? "..." : ""}". Shorten it before printing.`);
+    }
+    page.drawText(singleLine, { x, y, size, font, maxWidth: width, characterSpacing });
   }
 
   if (isBringPermit) {
@@ -152,65 +156,6 @@ async function createManualPermitPdf(type, values) {
       writeCell(page, dollarValues[index], valueCells[0][0], y, valueCells[0][1]);
       writeCell(page, pesoValues[index], valueCells[1][0], y, valueCells[1][1]);
     }
-  }
-  if (!isBringPermit && itemCount > visibleItems) {
-    writeCell(pages[0], "Additional items: see supplement", 163, (type === "EXGP" ? 533 : 530) - 10 * 18, 165, 8);
-  }
-
-  let supplement = pdf.addPage([595.32, 841.92]);
-  let cursor = 795;
-  function newSupplementPage() {
-    supplement = pdf.addPage([595.32, 841.92]);
-    cursor = 795;
-  }
-  function line(text, selectedFont = font, size = 10) {
-    if (cursor < 50) newSupplementPage();
-    supplement.drawText(text, { x: 42, y: cursor, size, font: selectedFont, characterSpacing });
-    cursor -= 15;
-  }
-  function wrapped(text) {
-    const words = String(text || "").replace(/\s+/g, " ").trim().split(" ");
-    let current = "";
-    words.forEach((word) => {
-      while (word && textWidth(word, 10) > 510) {
-        if (current) { line(current); current = ""; }
-        let length = word.length;
-        while (length > 1 && textWidth(word.slice(0, length), 10) > 510) length -= 1;
-        line(word.slice(0, length));
-        word = word.slice(length);
-      }
-      const next = current ? `${current} ${word}` : word;
-      if (textWidth(next, 10) > 510) { line(current); current = word; }
-      else current = next;
-    });
-    if (current) line(current);
-  }
-  line(`${type.toUpperCase()} APPLICATION SUPPLEMENT`, bold, 13);
-  line("Application details and item values.", font, 10);
-  cursor -= 8;
-  const fields = [
-    ["EAD control number", "controlNumber"], ["Status", "status"],
-    ["Applicant name", "clientName"], ["Email", "clientEmail"],
-    ["Authorized Official Name and Signature", "officialNameAndSignature"], ["Contact number", "clientPhone"],
-    ["Applicant type", "scope"], ["Application date", "applicationDate"], ["Enterprise", "enterprise"],
-    ["Purpose", "purpose"], ["Other purpose", "purposeOther"],
-    ["Supplier / shipper / consignee", "supplierOrConsignee"], ["Document reference", "documentReferenceNumber"],
-    ["Supplier / consignee address", "partyAddress"], ["Number of containers / trucks", "containerTruckCount"],
-    ["Classification", "bringClassification"], ["PBI / PBO purpose / intended use", "bringPurposes"],
-    ["Other PBI / PBO purpose", "bringPurposeOther"], ["TTCBW return PBO number", "ttcbwPboNumber"],
-    ["TTNCBW return PBO number", "ttncbwPboNumber"],
-    ["Previous value in USD (application total)", "dollarValue"], ["Previous value in PHP (application total)", "pesoValue"],
-    ["Reviewed By", "encoder"], ["Recommended by", "recommendedBy"], ["Date recommended", "recommendedDate"],
-    ["Approved by", "approver"], ["Date approved", "approvedDate"], ["Valid until", "validUntil"],
-    ["Staff remarks", "remarks"], ["Attachment types", "attachmentTypes"]
-  ];
-  fields.forEach(([label, name]) => {
-    if (values[name]) wrapped(`${label}: ${values[name]}`);
-  });
-  cursor -= 8;
-  line("Commodity details", bold);
-  for (let index = 0; index < itemCount; index += 1) {
-    wrapped(`${index + 1}. Description: ${lists[0][index] || "-"}; Quantity: ${lists[1][index] || "-"}; Unit: ${lists[2][index] || "-"}; USD: ${dollarValues[index] || "-"}; PHP: ${pesoValues[index] || "-"}`);
   }
   return pdf.save();
 }

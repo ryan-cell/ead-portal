@@ -59,6 +59,7 @@ const sourceWeighbridgeRecords = window.EAD_WEIGHBRIDGE.rows.map((values, index)
   return record;
 });
 const weighbridgeStorageKey = "ead-weighbridge-records-v1";
+const weighbridgeSequenceKey = "ead-weighbridge-sequences-v1";
 let weighbridgeStorageError = "";
 let weighbridgeSheetRecords = loadWeighbridgeRecords();
 const weighbridgeAccreditationStorageKey = "ead-weighbridge-company-accreditation-v1";
@@ -80,9 +81,9 @@ const views = {
   },
   weighbridge: {
     title: "Weighbridge Monitoring",
-    eyebrow: "WEIGHBRIDGE MONITORING 2026",
-    subtitle: "Exact values exported from the weighbridge sheet, columns A–T.",
-    columns: weighbridgeSheetHeaders.map((label, index) => [`column${index}`, label]),
+    eyebrow: "WEIGHBRIDGE MONITORING",
+    subtitle: "Weighbridge records with combined slip control numbers.",
+    columns: weighbridgeSheetHeaders.map((label, index) => [`column${index}`, label]).filter(([key]) => key !== "column3"),
     records: weighbridgeSheetRecords
   }
 };
@@ -148,6 +149,10 @@ let users = [
 let currentUser = null;
 let editingUser = null;
 let manualPermitStaff = null;
+let scannedExaminationRecords = [];
+let examinationScanStream = null;
+let examinationScanTimer = null;
+let examinationScanActive = false;
 const previewSessionKey = "ead-preview-session-v1";
 const staffViewKey = "ead-staff-view";
 const staffViews = ["overview", "examinations", "examiner-schedule", "manual-permits", "scrap-trader", "weighbridge", "statistical-report", "client-faq", "other", "users"];
@@ -303,38 +308,144 @@ async function saveFabExaminationRecords(records, lastControlNumber = fabLastCon
 
 function loadWeighbridgeRecords() {
   try {
-    const savedRecords = window.localStorage.getItem(weighbridgeStorageKey);
-    if (savedRecords === null) return sourceWeighbridgeRecords;
-    const parsedRecords = JSON.parse(savedRecords);
-    const isValid = Array.isArray(parsedRecords) && parsedRecords.every((record) =>
-      record && typeof record.recordId === "string" &&
-      weighbridgeSheetHeaders.every((_, index) => typeof record[`column${index}`] === "string") &&
-      (record.accreditation === undefined || ["", "Unclassified", "Accredited", "Non-accredited"].includes(record.accreditation))
-    );
-    if (!isValid) throw new Error("Saved weighbridge records have an invalid format.");
-    return parsedRecords;
+    return readLocalWeighbridgeRecords();
   } catch (error) {
     weighbridgeStorageError = error instanceof Error ? error.message : "The saved weighbridge records could not be read.";
     return sourceWeighbridgeRecords;
   }
 }
 
+function readLocalWeighbridgeRecords() {
+  const savedRecords = window.localStorage.getItem(weighbridgeStorageKey);
+  const records = savedRecords === null ? sourceWeighbridgeRecords : JSON.parse(savedRecords);
+  if (!Array.isArray(records) || !records.every((record) =>
+    record && typeof record.recordId === "string" &&
+    weighbridgeSheetHeaders.every((_, index) => typeof record[`column${index}`] === "string") &&
+    (record.accreditation === undefined || ["", "Unclassified", "Accredited", "Non-accredited"].includes(record.accreditation))
+  )) throw new Error("Saved weighbridge records have an invalid format.");
+  return records;
+}
+
+function weighSlipNumber(record) {
+  const number = String(record.column2 || "").trim();
+  const suffix = String(record.column3 || "").trim();
+  return number && suffix && !number.toLowerCase().endsWith(`-${suffix.toLowerCase()}`)
+    ? `${number}-${suffix}` : number || suffix;
+}
+
+function combinedWeighSlipNumber(record) {
+  const number = String(record.column2 || "").trim();
+  const suffix = String(record.column3 || "").trim();
+  if (!suffix) return number;
+  if (!/^\d{2}$/.test(suffix) || !/^WS-\d+(?:-\d{2})?$/i.test(number) ||
+      (/^WS-\d+-\d{2}$/i.test(number) && !number.endsWith(`-${suffix}`))) {
+    throw new Error(`Slip number "${number || "(empty)"}" and year "${suffix}" are invalid or conflicting; correct the source row before combining.`);
+  }
+  return weighSlipNumber(record);
+}
+
+function withWeighbridgeLocalLock(callback) {
+  if (!navigator.locks) throw new Error("This browser cannot safely synchronize weighbridge records. Use a browser with Web Locks support.");
+  return navigator.locks.request(weighbridgeStorageKey, callback);
+}
+
+function localWeighbridgeSequences() {
+  const stored = window.localStorage.getItem(weighbridgeSequenceKey);
+  const sequences = stored === null ? {} : JSON.parse(stored);
+  if (!sequences || typeof sequences !== "object" || Array.isArray(sequences) ||
+      Object.values(sequences).some((number) => !Number.isSafeInteger(number) || number < 0)) {
+    throw new Error("Saved weigh slip sequences have an invalid format.");
+  }
+  return sequences;
+}
+
+function nextLocalWeighSlipNumber(records) {
+  const year = window.EAD_EXAMINATION_FORM.filedDateTime().date.slice(0, 4);
+  const pattern = new RegExp(`^WS-(\\d+)-${year.slice(-2)}$`, "i");
+  const sequences = localWeighbridgeSequences();
+  const highest = records.reduce((max, record) => {
+    const match = pattern.exec(weighSlipNumber(record));
+    if (!match) return max;
+    const number = Number(match[1]);
+    if (!Number.isSafeInteger(number)) throw new Error("An existing weigh slip number is too large.");
+    return Math.max(max, number);
+  }, sequences[year] || 0);
+  if (highest >= Number.MAX_SAFE_INTEGER) throw new Error("The yearly weigh slip number sequence is exhausted.");
+  sequences[year] = highest + 1;
+  window.localStorage.setItem(weighbridgeSequenceKey, JSON.stringify(sequences));
+  return `WS-${String(highest + 1).padStart(3, "0")}-${year.slice(-2)}`;
+}
+
+function rememberLocalWeighSlipNumbers(records) {
+  const year = window.EAD_EXAMINATION_FORM.filedDateTime().date.slice(0, 4);
+  const pattern = new RegExp(`^WS-(\\d+)-${year.slice(-2)}$`, "i");
+  const sequences = localWeighbridgeSequences();
+  let highest = sequences[year] || 0;
+  records.forEach((record) => {
+    const match = pattern.exec(weighSlipNumber(record));
+    if (!match) return;
+    const number = Number(match[1]);
+    if (!Number.isSafeInteger(number)) throw new Error("An existing weigh slip number is too large.");
+    highest = Math.max(highest, number);
+  });
+  if (highest > (sequences[year] || 0)) {
+    sequences[year] = highest;
+    window.localStorage.setItem(weighbridgeSequenceKey, JSON.stringify(sequences));
+  }
+}
+
 async function saveWeighbridgeRecords(records) {
   if (isSheetsConnected()) {
     try {
-      await syncRecords("weighbridge", weighbridgeSheetRecords, records);
-      return true;
+      const newRecords = records.filter((record) => !weighbridgeSheetRecords.some((previous) => previous.recordId === record.recordId));
+      if (newRecords.length) {
+        if (newRecords.length !== 1 || records.length !== weighbridgeSheetRecords.length + 1) throw new Error("Invalid new weighbridge record update.");
+        const result = await sendDatabaseRequest("createWeighbridgeRecord", { record: newRecords[0] });
+        if (!result.recordId || !/^WS-\d+-\d{2}$/.test(result.controlNumber || "")) {
+          throw new Error("The database did not confirm the assigned slip number. Refresh the records before retrying.");
+        }
+        newRecords[0].recordId = result.recordId;
+        newRecords[0].column2 = result.controlNumber;
+        newRecords[0].column3 = "";
+      } else {
+        await syncRecords("weighbridge", weighbridgeSheetRecords, records);
+      }
+      return records;
     } catch (error) {
       showToast(`Could not save weighbridge changes to Google Sheets: ${error.message}`);
-      return false;
+      return null;
     }
   }
   try {
-    window.localStorage.setItem(weighbridgeStorageKey, JSON.stringify(records));
-    return true;
+    return await withWeighbridgeLocalLock(() => {
+      const latest = readLocalWeighbridgeRecords();
+      const oldById = new Map(weighbridgeSheetRecords.map((record) => [record.recordId, record]));
+      const nextById = new Map(records.map((record) => [record.recordId, record]));
+      const deleted = weighbridgeSheetRecords.filter((record) => !nextById.has(record.recordId));
+      const changed = records.filter((record) => JSON.stringify(oldById.get(record.recordId)) !== JSON.stringify(record));
+      for (const previous of [...deleted, ...changed.map((record) => oldById.get(record.recordId)).filter(Boolean)]) {
+        const current = latest.find((record) => record.recordId === previous.recordId);
+        if (!current || JSON.stringify(current) !== JSON.stringify(previous)) {
+          throw new Error("The weighbridge record changed in another tab. Reload and retry.");
+        }
+      }
+      const additions = changed.filter((record) => !oldById.has(record.recordId));
+      if (additions.length > 1) throw new Error("Only one new weighbridge record can be added at a time.");
+      rememberLocalWeighSlipNumbers(deleted);
+      if (additions.length) {
+        additions[0].column2 = nextLocalWeighSlipNumber(latest);
+        additions[0].column3 = "";
+      }
+      const deletedIds = new Set(deleted.map((record) => record.recordId));
+      const changedById = new Map(changed.map((record) => [record.recordId, record]));
+      const updated = [...additions, ...latest.filter((record) => !deletedIds.has(record.recordId))
+        .map((record) => changedById.get(record.recordId) || record)];
+      window.localStorage.setItem(weighbridgeStorageKey, JSON.stringify(updated));
+      return updated;
+    });
   } catch (error) {
     showToast(`Could not save weighbridge changes in this browser: ${error instanceof Error ? error.message : "Storage is unavailable."}`);
-    return false;
+    return null;
   }
 }
 
@@ -558,6 +669,12 @@ function renderCurrentUser() {
   document.querySelector("#user-position").textContent = currentUser.position;
   document.querySelector("#user-avatar").textContent = currentUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
   document.querySelector("#profile-menu-toggle").setAttribute("aria-label", `Account menu for ${currentUser.name}`);
+  document.querySelector("#scan-examination-request").classList.toggle("is-hidden", !canScanExaminationRequests());
+}
+
+function canScanExaminationRequests() {
+  const position = String(currentUser?.position || "").trim().toLowerCase();
+  return position === "administrator" || examinationClearerPositions.some((eligible) => eligible.toLowerCase() === position);
 }
 
 function closeProfileMenu() {
@@ -683,15 +800,8 @@ function setView(view) {
       else document.querySelector("#client-faq-status").textContent = "FAQ management could not be loaded. Check that the FAQ scripts are available.";
     }
     if (view === "statistical-report") {
-      document.querySelector("#preview-label").textContent = "October 2026 report";
-      if (window.EADStatisticalReport) window.EADStatisticalReport.render();
-      else {
-        const error = document.querySelector("#stat-report-error");
-        error.textContent = "The statistical report could not be loaded. Check that the report scripts are available.";
-        error.classList.remove("is-hidden");
-        document.querySelector("#stat-report-content").classList.add("is-hidden");
-        document.querySelector("#stat-report-dashboard").classList.add("is-hidden");
-      }
+      if (window.EADTradeReport) window.EADTradeReport.render(fabSheetRecords, fabSheetHeaders);
+      else document.querySelector("#trade-report-status").textContent = "The report could not be loaded. Check that the report scripts are available.";
     } else if (previousView === "statistical-report") {
       document.querySelector("#preview-label").textContent = isSheetsConnected() && Boolean(eadSessionToken) ? "Google Sheets connected" : "Local preview";
     }
@@ -723,6 +833,9 @@ function setView(view) {
   const isSnapshot = view === "examinations" || view === "weighbridge";
   const isExamination = view === "examinations";
   const isWeighbridge = view === "weighbridge";
+  document.querySelector("#migrate-weigh-slip-numbers").classList.toggle(
+    "is-hidden", !isWeighbridge || currentUser?.position.toLowerCase() !== "administrator"
+  );
   document.querySelector("#records-panel").classList.toggle("has-table-scroll", isExamination || isWeighbridge);
   const snapshotRange = view === "examinations" ? "A–AH" : "A–T";
   const isDatabaseConnected = isSheetsConnected() && Boolean(eadSessionToken);
@@ -740,7 +853,7 @@ function setView(view) {
     : "Sample data · not connected";
   document.querySelector("#table-mode-label").textContent = isSnapshot
     ? isWeighbridge
-      ? `20 sheet columns · edits saved ${isDatabaseConnected ? "to Google Sheets" : "in this browser"}`
+      ? `17 displayed columns · edits saved ${isDatabaseConnected ? "to Google Sheets" : "in this browser"}`
       : isExamination
         ? `34 sheet columns · edits saved ${isDatabaseConnected ? "to Google Sheets" : "in this browser"}`
         : `Exported ${snapshotRange} snapshot · read only`
@@ -873,7 +986,8 @@ function getFilteredMonitoringRecords() {
   const range = currentMonitoringRange();
   return currentRecords.filter((record) =>
     monitoringDateInRange(record.column0, range) &&
-    config.columns.some(([key]) => String(record[key] ?? "").toLowerCase().includes(query))
+    (config.columns.some(([key]) => String(record[key] ?? "").toLowerCase().includes(query)) ||
+      (currentView === "weighbridge" && weighSlipNumber(record).toLowerCase().includes(query)))
   );
 }
 
@@ -892,6 +1006,10 @@ function renderIconActionButton(action, label, dataAttributes, isDanger = false)
 
 function renderRecords() {
   if (!views[currentView]) return;
+  document.querySelector("#scan-examination-request").classList.toggle(
+    "is-hidden",
+    currentView !== "examinations" || !canScanExaminationRequests()
+  );
   const config = views[currentView];
   const query = searchInput.value.trim().toLowerCase();
   const filtered = getFilteredMonitoringRecords();
@@ -908,9 +1026,12 @@ function renderRecords() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   currentPage = Math.min(currentPage, pageCount);
   const pageRecords = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const displayColumns = [...config.columns];
+  let displayColumns = [...config.columns];
   if (currentView === "examinations") {
     [displayColumns[4], displayColumns[9]] = [displayColumns[9], displayColumns[4]];
+  } else if (currentView === "weighbridge") {
+    displayColumns = displayColumns.filter(([key]) => key !== "column10" && key !== "column11");
+    displayColumns.push(...displayColumns.splice(3, 2));
   }
   const hasRecordActions = currentView === "weighbridge" || currentView === "examinations";
   const actionType = currentView === "examinations" ? "examination" : "weighbridge";
@@ -918,8 +1039,8 @@ function renderRecords() {
   const clearerOptions = currentView === "examinations" ? getEligibleStaffByPositions(examinationClearerPositions) : [];
   recordsTable.querySelector("thead").innerHTML = `<tr>${displayColumns.map(([, label], index) => `<th scope="col">${escapeHtml(label || `Column ${String.fromCharCode(65 + index)} (unnamed)` )}</th>`).join("")}${hasRecordActions ? "<th scope=\"col\" class=\"record-actions-heading\">Actions</th>" : ""}</tr>`;
   recordsTable.querySelector("tbody").innerHTML = pageRecords.length
-    ? pageRecords.map((record) => `<tr>${displayColumns.map(([key]) => `<td>${key === "status" || (currentView === "examinations" && key === "column32") ? monitoringStatusMarkup(record[key]) : escapeHtml(record[key])}</td>`).join("")}${hasRecordActions ? `<td class="record-actions">${currentView === "examinations" ? `${renderRecordStatusSelect(record, statusOptions)}${renderExaminationClearerSelect(record, clearerOptions)}${renderIconActionButton("view", "View record", `data-record-action="view" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}` : renderIconActionButton("print", "Print slip", `data-record-action="print" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("edit", "Edit record", `data-record-action="edit" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("delete", "Delete record", `data-record-action="delete" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`, true)}</td>` : ""}</tr>`).join("")
-    : `<tr><td class="empty-cell" colspan="${config.columns.length + (hasRecordActions ? 1 : 0)}">No matching records found.</td></tr>`;
+    ? pageRecords.map((record) => `<tr>${displayColumns.map(([key]) => `<td>${key === "status" || (currentView === "examinations" && key === "column32") ? monitoringStatusMarkup(record[key]) : escapeHtml(currentView === "weighbridge" && key === "column2" ? weighSlipNumber(record) : record[key])}</td>`).join("")}${hasRecordActions ? `<td class="record-actions">${currentView === "examinations" ? `${renderRecordStatusSelect(record, statusOptions)}${renderExaminationClearerSelect(record, clearerOptions)}${renderIconActionButton("view", "View record", `data-record-action="view" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}` : renderIconActionButton("print", "Print slip", `data-record-action="print" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("edit", "Edit record", `data-record-action="edit" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`)}${renderIconActionButton("delete", "Delete record", `data-record-action="delete" data-record-type="${actionType}" data-record-id="${escapeHtml(record.recordId)}"`, true)}</td>` : ""}</tr>`).join("")
+    : `<tr><td class="empty-cell" colspan="${displayColumns.length + (hasRecordActions ? 1 : 0)}">No matching records found.</td></tr>`;
   document.querySelector("#record-count").textContent = `${filtered.length} ${filtered.length === 1 ? "record" : "records"}`;
   const range = currentMonitoringRange();
   const missingDates = range ? currentRecords.filter((record) => monitoringDate(record.column0) === null).length : 0;
@@ -971,6 +1092,219 @@ function renderExaminationClearerSelect(record, staff) {
   const label = `Cleared by for examination ${record.column2 || record.recordId}`;
   const title = current ? `Cleared by: ${current}. Changes only this row's Attended by field.` : "Select cleared by. Changes only this row's Attended by field.";
   return `<select class="record-clearer-select" style="--clearer-letters: ${Math.max(3, currentLabel.length)}" data-examination-clearer-record-id="${escapeHtml(record.recordId)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(title)}"><option value="">—</option>${previous}${staff.map((person) => `<option value="${escapeHtml(person.name)}" title="${escapeHtml(person.name)}" aria-label="${escapeHtml(person.name)}"${person.name === current ? " selected" : ""}>${escapeHtml(initials(person.name))}</option>`).join("")}</select>`;
+}
+
+function stopExaminationRequestScanner() {
+  examinationScanActive = false;
+  if (examinationScanTimer !== null) window.clearTimeout(examinationScanTimer);
+  examinationScanTimer = null;
+  if (examinationScanStream) examinationScanStream.getTracks().forEach((track) => track.stop());
+  examinationScanStream = null;
+  const video = document.querySelector("#examination-request-video");
+  video.pause();
+  video.srcObject = null;
+  video.hidden = true;
+}
+
+function closeExaminationRequestScanner() {
+  stopExaminationRequestScanner();
+  document.querySelector("#examination-request-scan-modal").classList.add("is-hidden");
+}
+
+async function startExaminationRequestScanner() {
+  const status = document.querySelector("#examination-request-scan-status");
+  const video = document.querySelector("#examination-request-video");
+  if (!("BarcodeDetector" in window)) {
+    status.textContent = "Barcode scanning is not supported in this browser. Enter the control number below.";
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    status.textContent = "Camera access is unavailable. Use HTTPS or enter the control number below.";
+    return;
+  }
+  try {
+    const detector = new window.BarcodeDetector({ formats: ["code_39"] });
+    examinationScanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+    video.srcObject = examinationScanStream;
+    video.hidden = false;
+    await video.play();
+    examinationScanActive = true;
+    status.textContent = "Point the camera at the client’s request barcode.";
+    const scanFrame = async () => {
+      if (!examinationScanActive) return;
+      try {
+        const codes = await detector.detect(video);
+        if (!examinationScanActive) return;
+        const code = codes.find(({ rawValue }) => rawValue);
+        if (code) {
+          stopExaminationRequestScanner();
+          findExaminationRequest(code.rawValue);
+          return;
+        }
+      } catch (error) {
+        status.textContent = `Could not read the barcode: ${error.message}`;
+        stopExaminationRequestScanner();
+        return;
+      }
+      if (examinationScanActive) examinationScanTimer = window.setTimeout(scanFrame, 250);
+    };
+    scanFrame();
+  } catch (error) {
+    status.textContent = `Camera could not be started: ${error.message} Enter the control number below.`;
+    stopExaminationRequestScanner();
+  }
+}
+
+function openExaminationRequestScanner() {
+  if (!canScanExaminationRequests()) {
+    showToast("Document Examiner access is required to scan request barcodes.");
+    return;
+  }
+  const modal = document.querySelector("#examination-request-scan-modal");
+  document.querySelector("#examination-request-scan-status").textContent = "";
+  document.querySelector("#examination-request-reference").value = "";
+  modal.classList.remove("is-hidden");
+  startExaminationRequestScanner();
+}
+
+async function findExaminationRequest(value) {
+  const controlNumber = String(value || "").trim().toUpperCase();
+  if (!/^ERF-\d+-\d{2}$/.test(controlNumber)) {
+    document.querySelector("#examination-request-scan-status").textContent = "Enter or scan a valid examination control number.";
+    return;
+  }
+  let records;
+  if (isSheetsConnected()) {
+    const status = document.querySelector("#examination-request-scan-status");
+    status.textContent = "Loading the saved request...";
+    try {
+      const result = await sendDatabaseRequest("getExaminationRequest", { controlNumber });
+      if (result.controlNumber !== controlNumber || !Array.isArray(result.records) || !result.records.length) {
+        throw new Error("The database did not return this examination request.");
+      }
+      records = result.records;
+      const controlIndex = `column${fabControlNumberIndex}`;
+      fabSheetRecords = [
+        ...fabSheetRecords.filter((record) =>
+          String(record[controlIndex] || "").trim().toUpperCase() !== controlNumber
+        ),
+        ...records
+      ];
+      refreshFabExaminationData();
+    } catch (error) {
+      status.textContent = `Could not load request details: ${error.message}`;
+      return;
+    }
+  } else {
+    records = fabSheetRecords.filter((record) =>
+      String(record[`column${fabControlNumberIndex}`] || "").trim().toUpperCase() === controlNumber
+    );
+  }
+  if (!records.length) {
+    document.querySelector("#examination-request-scan-status").textContent =
+      `No examination request was found for ${controlNumber}. Refresh the records and try again.`;
+    return;
+  }
+  closeExaminationRequestScanner();
+  renderExaminationRequestDetails(records);
+  document.querySelector("#examination-request-detail-modal").classList.remove("is-hidden");
+}
+
+function renderExaminationRequestDetails(records, actionMessage = "") {
+  scannedExaminationRecords = records;
+  const firstRecord = records[0];
+  const controlNumber = String(firstRecord[`column${fabControlNumberIndex}`] || "").trim();
+  const statuses = [...new Set(records.map((record) => String(record.column32 || "").trim()).filter(Boolean))];
+  const statusLabel = statuses.length ? statuses.join(" / ") : "No status";
+  const skippedFields = new Set([2, 8, 9, 15, 16, 17, 18, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]);
+  const fieldIndexes = window.EAD_EXAMINATION_FORM.fieldOrder(fabSheetHeaders)
+    .filter((index) => !skippedFields.has(index));
+  const fields = [];
+  if (firstRecord.clientEmail) fields.push(["Client email", firstRecord.clientEmail]);
+  fieldIndexes.forEach((index) => {
+    if (index >= 14 && index <= 18) {
+      if (index === 14) {
+        const truckType = examinationTruckType(firstRecord);
+        if (truckType && truckType !== "__existing__") fields.push(["Type of truck", truckType]);
+        else if (truckType === "__existing__") fields.push(["Type of truck", "Multiple sizes recorded"]);
+      }
+      return;
+    }
+    const value = records.map((record) => String(record[`column${index}`] || "").trim()).find(Boolean);
+    if (value) fields.push([String(fabSheetHeaders[index] || `Column ${index + 1}`).trim(), value]);
+  });
+  const fieldMarkup = fields.map(([label, value]) =>
+    `<div class="examination-request-field"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+  ).join("");
+  const permitMarkup = records.map((record) =>
+    `<tr><td>${escapeHtml(String(record.column9 || "").trim())}</td><td>${escapeHtml(String(record.column8 || "").trim())}</td></tr>`
+  ).join("");
+  document.querySelector("#examination-request-detail-control").textContent = controlNumber;
+  document.querySelector("#examination-request-detail-status").textContent = statusLabel;
+  document.querySelector("#examination-request-detail-content").innerHTML =
+    `<dl class="examination-request-fields">${fieldMarkup}</dl><section class="examination-request-permits"><h3>Permits and shipment types</h3><div class="table-wrap"><table><thead><tr><th>Permit number</th><th>Shipment type</th></tr></thead><tbody>${permitMarkup}</tbody></table></div></section>`;
+  const isFinalized = statuses.some((status) => ["EXAMINED", "CANCELLED"].includes(status.toUpperCase()));
+  document.querySelector("#examination-request-action-note").textContent = actionMessage ||
+    (isFinalized ? "This request has already been finalized. Its status cannot be changed here." : "");
+  document.querySelector("#examination-request-examined").disabled = isFinalized;
+  document.querySelector("#examination-request-cancelled").disabled = isFinalized;
+}
+
+async function setScannedExaminationRequestStatus(status) {
+  const records = scannedExaminationRecords.slice();
+  if (!records.length || !canScanExaminationRequests()) {
+    showToast("Document Examiner access is required to update this request.");
+    return;
+  }
+  if (status === "CANCELLED" &&
+      !window.confirm(`Cancel examination request ${records[0][`column${fabControlNumberIndex}`]} and all of its permits?`)) {
+    return;
+  }
+  const buttons = [
+    document.querySelector("#examination-request-examined"),
+    document.querySelector("#examination-request-cancelled")
+  ];
+  buttons.forEach((button) => { button.disabled = true; });
+  const note = document.querySelector("#examination-request-action-note");
+  note.textContent = "Saving request status...";
+  try {
+    const controlNumber = String(records[0][`column${fabControlNumberIndex}`] || "").trim().toUpperCase();
+    if (isSheetsConnected()) {
+      const result = await sendDatabaseRequest("setExaminationRequestStatus", {
+        controlNumber,
+        status,
+        expectedStatuses: records.map((record) => ({ recordId: record.recordId, status: String(record.column32 || "").trim() }))
+      });
+      if (result.controlNumber !== controlNumber || result.status !== status || result.updatedCount !== records.length) {
+        throw new Error("The database did not confirm every permit row in this request.");
+      }
+    } else {
+      const requestIds = new Set(records.map(({ recordId }) => recordId));
+      const updatedRecords = fabSheetRecords.map((record) =>
+        requestIds.has(record.recordId) ? { ...record, column32: status } : record
+      );
+      if (!await saveFabExaminationRecords(updatedRecords)) {
+        buttons.forEach((button) => { button.disabled = false; });
+        note.textContent = "The status was not saved. You can retry after checking the connection.";
+        return;
+      }
+    }
+    fabSheetRecords = fabSheetRecords.map((record) =>
+      records.some(({ recordId }) => recordId === record.recordId) ? { ...record, column32: status } : record
+    );
+    refreshFabExaminationData();
+    const updatedRecords = fabSheetRecords.filter((record) =>
+      String(record[`column${fabControlNumberIndex}`] || "").trim().toUpperCase() ===
+      String(records[0][`column${fabControlNumberIndex}`] || "").trim().toUpperCase()
+    );
+    renderRecords();
+    renderExaminationRequestDetails(updatedRecords, `Request marked ${status} for all ${updatedRecords.length} permit row${updatedRecords.length === 1 ? "" : "s"}.`);
+    showToast(`Examination request marked ${status}${isSheetsConnected() ? " in Google Sheets." : " in this browser."}`);
+  } catch (error) {
+    note.textContent = `Could not update the request: ${error.message}`;
+    showToast(`Could not update examination request status: ${error.message}`);
+    buttons.forEach((button) => { button.disabled = false; });
+  }
 }
 
 function renderExaminationSummary() {
@@ -1195,7 +1529,7 @@ function renderActivity() {
       return {
         type: "scale",
         timestamp,
-        title: `Weighbridge · ${record.column2 || "Slip"}`,
+        title: `Weighbridge · ${weighSlipNumber(record) || "Slip"}`,
         detail: `${record.column6 || "Company not specified"} · ${weight && Number.isFinite(Number(weight)) ? `${weight} kg net` : "Net weight unavailable"}`,
         time: new Date(timestamp).toISOString().slice(0, 10)
       };
@@ -2880,13 +3214,14 @@ function updatePermitSaveButton() {
 function buildWeighbridgeForm() {
   const fields = document.querySelector("#weighbridge-fields");
   fields.innerHTML = weighbridgeSheetHeaders.map((label, index) => {
+    if ([3, 10, 11].includes(index)) return "";
     const columnName = `Column ${String.fromCharCode(65 + index)}`;
     const fieldLabel = label.trim() || `${columnName} (header is blank in the source sheet)`;
     const control = index === 18 || index === 19
       ? `<select name="column${index}"></select>`
       : index === 17
       ? `<textarea name="column${index}" rows="2"></textarea>`
-      : `<input name="column${index}" type="text" autocomplete="off"${index === 12 || index === 13 ? ' inputmode="decimal"' : ""}${index === 14 ? ' readonly title="Calculated from tare-out minus tare-in"' : ""}>`;
+      : `<input name="column${index}" type="text" autocomplete="off"${index === 12 || index === 13 ? ' inputmode="decimal"' : ""}${index === 2 ? ' readonly placeholder="Assigned when saved"' : ""}${index === 14 ? ' readonly title="Calculated from tare-out minus tare-in"' : ""}>`;
     const accreditation = index === 7 ? `<fieldset class="weighbridge-accreditation"><legend>Weigh slip accreditation</legend>
     <label><input type="checkbox" name="accreditation" value="Accredited"> Accredited</label>
     <label><input type="checkbox" name="accreditation" value="Non-accredited"> Non-accredited</label>
@@ -3103,7 +3438,6 @@ function openManualPermitPrintView() {
   }
   const record = manualPermitRecords.find((item) => item.recordId === value("recordId"));
   renderManualPermitAttachments(document.querySelector("#manual-permit-print-attachments"), record);
-  const attachmentTypes = String(record?.attachmentTypes || "").split(";").map((item) => item.trim()).filter(Boolean);
   const downloadButton = document.querySelector("#manual-permit-print-button");
   const openPreviewLink = document.querySelector("#manual-permit-pdf-open");
   const printFields = document.querySelector("#manual-permit-print-fields");
@@ -3125,10 +3459,9 @@ function openManualPermitPrintView() {
   ["bringClassification", "bringPurposes"].forEach((name) => {
     values[name] = [...form.querySelectorAll(`input[name="${name}"]:checked:not(:disabled)`)].map((input) => input.value).join("; ");
   });
-  values.attachmentTypes = attachmentTypes.join("; ");
   printFields.innerHTML = '<p role="status">Preparing the populated form preview...</p>';
   downloadButton.disabled = true;
-  printNote.textContent = "The populated PDF includes current review edits, which are not saved until you save the record. Open the PDF preview to review it before downloading or printing. Additional details appear on the supplement.";
+  printNote.textContent = "The populated PDF includes current review edits, which are not saved until you save the record. Only details with fields on the form are printed. Open the PDF preview to review it before downloading or printing.";
   document.querySelector("#manual-permit-print-reference").textContent = template.reference;
   document.querySelector("#manual-permit-print-title").textContent = template.title;
   document.querySelector("#manual-permit-original").href = `./${encodeURIComponent(template.file)}`;
@@ -3563,6 +3896,9 @@ function openExaminationPrintView(record) {
   const referenceNumber = referenceMatch
     ? `ERF - ${referenceMatch[1]} - ${referenceMatch[2]}`
     : "ERF - __________________ - ____";
+  const barcode = /^ERF-\d+-\d{2}$/i.test(controlNumber)
+    ? window.EADBarcode.toSvg(controlNumber)
+    : "";
   const shipmentType = value(8).toUpperCase().replace(/[^A-Z]/g, "");
   const checkOption = (label, checked) => `
     <span class="request-print-option"><span class="request-print-checkbox">${checked ? "✓" : ""}</span>${label}</span>`;
@@ -3597,7 +3933,7 @@ function openExaminationPrintView(record) {
           <span>FAB ENTERPRISE DEPARTMENT</span>
           <span>ENTERPRISE ASSISTANCE DIVISION</span>
         </div>
-        <div class="request-print-reference"><span>REFERENCE NO.</span><strong>${escapeHtml(referenceNumber)}</strong></div>
+        <div class="request-print-reference"><span>REFERENCE NO.</span><strong>${escapeHtml(referenceNumber)}</strong>${barcode ? `<div class="request-print-barcode">${barcode}</div>` : ""}</div>
       </header>
       <h3 class="request-print-title">EXAMINATION REQUEST FORM</h3>
       <p class="request-print-instructions">Instructions: Please accomplish this form by providing the required information on appropriate spaces and submit to EAD for assigning of examiner.</p>
@@ -3752,6 +4088,51 @@ async function handleExaminationFormSubmit(event) {
 const accreditationModal = document.querySelector("#accreditation-modal");
 const accreditationForm = document.querySelector("#accreditation-form");
 
+document.querySelector("#migrate-weigh-slip-numbers").addEventListener("click", async (event) => {
+  if (currentUser?.position.toLowerCase() !== "administrator") {
+    showToast("Only an administrator can combine existing slip numbers.");
+    return;
+  }
+  const connected = isSheetsConnected();
+  const message = connected
+    ? "Back up the weighbridge sheet first. Combine existing slip numbers into column C and clear column D? This changes the shared sheet."
+    : "Combine existing slip numbers in this browser? The original snapshot is unchanged.";
+  if (!window.confirm(message)) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    let count;
+    if (connected) {
+      const result = await sendDatabaseRequest("migrateWeighSlipNumbers");
+      if (!Number.isInteger(result.count) || !Array.isArray(result.records)) {
+        throw new Error("The database did not confirm the migration. Refresh the records before retrying.");
+      }
+      count = result.count;
+      weighbridgeSheetRecords = result.records;
+    } else {
+      const result = await withWeighbridgeLocalLock(() => {
+        let changed = 0;
+        const records = readLocalWeighbridgeRecords().map((record) => {
+          if (!String(record.column3 || "").trim()) return record;
+          const number = combinedWeighSlipNumber(record);
+          changed++;
+          return { ...record, column2: number, column3: "" };
+        });
+        window.localStorage.setItem(weighbridgeStorageKey, JSON.stringify(records));
+        return { records, count: changed };
+      });
+      count = result.count;
+      weighbridgeSheetRecords = result.records;
+    }
+    refreshWeighbridgeData();
+    showToast(`Combined ${count} existing weigh slip ${count === 1 ? "number" : "numbers"}.`);
+  } catch (error) {
+    showToast(`Could not combine weigh slip numbers: ${error.message}`);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 function closeAccreditationModal() {
   accreditationModal.classList.add("is-hidden");
 }
@@ -3819,7 +4200,8 @@ function openWeighbridgeModal(record = null) {
   });
   weighbridgeSheetHeaders.forEach((_, index) => {
     const field = weighbridgeForm.elements.namedItem(`column${index}`);
-    field.value = record ? record[`column${index}`] : "";
+    if (!field) return;
+    field.value = record ? (index === 2 ? weighSlipNumber(record) : record[`column${index}`]) : "";
   });
   const classification = record ? (record.accreditation || weighbridgeCompanyAccreditations[String(record.column6 || "").trim()] || "") : "";
   weighbridgeForm.querySelectorAll('input[name="accreditation"]').forEach((input) => {
@@ -3837,10 +4219,7 @@ function openWeighbridgeModal(record = null) {
 
 function openWeighSlipPrintView(record) {
   const value = (index) => String(record[`column${index}`] ?? "").trim();
-  const number = value(2);
-  const suffix = value(3);
-  const slipNumber = number && suffix && !number.toLowerCase().endsWith(`-${suffix.toLowerCase()}`)
-    ? `${number}-${suffix}` : number || suffix;
+  const slipNumber = weighSlipNumber(record);
   const dateTime = [value(0), value(4)].filter(Boolean).join(" ");
   const accreditation = record.accreditation || weighbridgeCompanyAccreditations[value(6)];
   const line = (label, content) => `<div class="weigh-slip-line"><span>${label}</span><strong>${content ? escapeHtml(content) : "&nbsp;"}</strong></div>`;
@@ -3898,8 +4277,9 @@ async function handleWeighbridgeRecordAction(event) {
   }
   if (button.dataset.recordAction === "delete" && window.confirm(`Delete this weighbridge entry${isSheetsConnected() ? " from Google Sheets" : " from this browser"}?`)) {
     const updatedRecords = weighbridgeSheetRecords.filter(({ recordId }) => recordId !== record.recordId);
-    if (!await saveWeighbridgeRecords(updatedRecords)) return;
-    weighbridgeSheetRecords = updatedRecords;
+    const saved = await saveWeighbridgeRecords(updatedRecords);
+    if (!saved) return;
+    weighbridgeSheetRecords = saved;
     refreshWeighbridgeData();
     showToast(isSheetsConnected()
       ? "Weighbridge entry deleted from Google Sheets."
@@ -3923,7 +4303,12 @@ async function handleWeighbridgeFormSubmit(event) {
   if (!weighbridgeForm.reportValidity()) return;
   const formData = new FormData(weighbridgeForm);
   const updatedRecord = { recordId: editingWeighbridgeRecordId ?? createWeighbridgeRecordId() };
+  const previous = isEditing ? weighbridgeSheetRecords.find(({ recordId }) => recordId === editingWeighbridgeRecordId) : null;
   weighbridgeSheetHeaders.forEach((_, index) => {
+    if ([2, 3, 10, 11].includes(index)) {
+      updatedRecord[`column${index}`] = previous?.[`column${index}`] ?? "";
+      return;
+    }
     const value = index === 18 || index === 19
       ? weighbridgeForm.elements.namedItem(`column${index}`).value
       : formData.get(`column${index}`);
@@ -3935,7 +4320,6 @@ async function handleWeighbridgeFormSubmit(event) {
     return;
   }
   updatedRecord.accreditation = classifications[0] || "Unclassified";
-  const previous = isEditing ? weighbridgeSheetRecords.find(({ recordId }) => recordId === editingWeighbridgeRecordId) : null;
   for (const name of ["column18", "column19"]) {
     const selected = updatedRecord[name];
     if (selected && selected !== String(previous?.[name] || "").trim() &&
@@ -3951,8 +4335,16 @@ async function handleWeighbridgeFormSubmit(event) {
     showToast("That weighbridge entry no longer exists. Close the form and refresh the list.");
     return;
   }
-  if (!await saveWeighbridgeRecords(updatedRecords)) return;
-  weighbridgeSheetRecords = updatedRecords;
+  const saveButton = document.querySelector("#weighbridge-save");
+  saveButton.disabled = true;
+  let saved;
+  try {
+    saved = await saveWeighbridgeRecords(updatedRecords);
+  } finally {
+    saveButton.disabled = false;
+  }
+  if (!saved) return;
+  weighbridgeSheetRecords = saved;
   closeWeighbridgeModal();
   closeWeighSlipPrintView();
   currentPage = 1;
@@ -4066,6 +4458,8 @@ document.addEventListener("keydown", (event) => {
     closeWeighbridgeModal();
     closeAccreditationModal();
     closeExaminationModal();
+    closeExaminationRequestScanner();
+    document.querySelector("#examination-request-detail-modal").classList.add("is-hidden");
     closeManualPermitModal();
     closeExaminerScheduleModal();
   }
@@ -4089,6 +4483,28 @@ document.querySelector("#record-form").addEventListener("submit", (event) => {
 document.querySelector("#records-table tbody").addEventListener("click", handleWeighbridgeRecordAction);
 document.querySelector("#records-table tbody").addEventListener("change", handleRecordPermitStatusChange);
 document.querySelector("#records-table tbody").addEventListener("change", handleExaminationClearerChange);
+document.querySelector("#scan-examination-request").addEventListener("click", openExaminationRequestScanner);
+document.querySelector("#examination-request-scan-close").addEventListener("click", closeExaminationRequestScanner);
+document.querySelector("#examination-request-scan-modal").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeExaminationRequestScanner();
+});
+document.querySelector("#examination-request-reference-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  stopExaminationRequestScanner();
+  findExaminationRequest(document.querySelector("#examination-request-reference").value);
+});
+document.querySelector("#examination-request-detail-close").addEventListener("click", () => {
+  document.querySelector("#examination-request-detail-modal").classList.add("is-hidden");
+});
+document.querySelector("#examination-request-detail-modal").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) {
+    document.querySelector("#examination-request-detail-modal").classList.add("is-hidden");
+  }
+});
+document.querySelector("#examination-request-examined").addEventListener("click", () =>
+  setScannedExaminationRequestStatus("EXAMINED"));
+document.querySelector("#examination-request-cancelled").addEventListener("click", () =>
+  setScannedExaminationRequestStatus("CANCELLED"));
 document.querySelector("#examination-modal-close").addEventListener("click", closeExaminationModal);
 document.querySelector("#examination-modal-cancel").addEventListener("click", closeExaminationModal);
 document.querySelector("#print-request-close").addEventListener("click", closeExaminationPrintView);
@@ -4431,7 +4847,8 @@ document.querySelector("#export-button").addEventListener("click", () => {
   const csv = [
     headers.map(csvCell).join(","),
     ...filtered.map((record) => {
-      const values = config.columns.map(([key]) => record[key]);
+      const values = config.columns.map(([key]) =>
+        currentView === "weighbridge" && key === "column2" ? weighSlipNumber(record) : record[key]);
       if (currentView === "weighbridge") values.push(record.accreditation || weighbridgeCompanyAccreditations[String(record.column6 || "").trim()] || "Unclassified");
       return values.map(csvCell).join(",");
     })

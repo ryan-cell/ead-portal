@@ -10,8 +10,7 @@
     <script src="theme-toggle.js" defer></script>
     <script src="data/fab-examination-data.js" defer></script>
     <script src="data/weighbridge-data.js" defer></script>
-    <script src="data/ead-statistical-report-october-2026.js" defer></script>
-    <script src="statistical-report.js" defer></script>
+    <script src="assets/vendor/sheetjs/xlsx.full.min.js" defer></script>
     <script src="examination-config.js" defer></script>
     <script src="manual-permit-config.js" defer></script>
     <script src="scrap-trader-config.js" defer></script>
@@ -24,8 +23,9 @@
     <script src="google-sheets-config.js" defer></script>
     <script src="google-sheets-api.js" defer></script>
     <script src="form-uppercase.js" defer></script>
+    <script src="barcode.js" defer></script>
     <script src="app.js" defer></script>
-    <script src="monthly-statistical-report.js" defer></script>
+    <script src="import-export-report.js" defer></script>
     <script src="client-faqs.js" defer></script>
     <script src="client-faq-admin.js" defer></script>
     <script src="client-inquiries.js" defer></script>
@@ -137,7 +137,7 @@
           <div class="request-section-icon" aria-hidden="true">▤</div>
           <div class="request-section-copy">
             <p class="eyebrow">CLIENT SERVICES</p>
-            <h2 id="public-request-title">Request an Examination</h2>
+            <h2 id="public-request-title">EAD Forms</h2>
             <p id="public-request-description">Open the examination request form to provide client and shipment details. This demonstration form does not send or save submissions.</p>
           </div>
           <div class="public-request-actions">
@@ -245,6 +245,20 @@
             <label class="field"><span>Password</span><input id="login-password" name="password" type="password" required maxlength="256" autocomplete="current-password" placeholder="Enter your password"></label>
             <button class="button button-primary button-wide" type="submit">Sign in</button>
           </form>
+          <details class="auth-recovery">
+            <summary class="text-button">Forgot username or password?</summary>
+            <div class="auth-recovery-content">
+              <p>Ask an EAD administrator for your username or a new password. Existing passwords cannot be displayed.</p>
+              <p><strong>Only administrator locked out?</strong> The Apps Script project owner can recover the sole active administrator:</p>
+              <ol>
+                <li>Back up the examination workbook. Open the portal project in <a href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">Apps Script</a>.</li>
+                <li>In Project Settings, add the script property <code>RECOVERY_ADMIN_PASSWORD</code> with a new private password of 12–256 characters.</li>
+                <li>In the editor, select <code>recoverPortalAdministrator</code> and click Run. The execution log shows the username.</li>
+                <li>Sign in with that username and your new password. If recovery fails, delete the recovery password property manually.</li>
+              </ol>
+              <p>Recovery requires exactly one active administrator. If there is none, setup must be completed for the correct, protected workbooks first. Do not change <code>PASSWORD_PEPPER</code> or share your password.</p>
+            </div>
+          </details>
           <p class="auth-switch">Need an account? Contact your EAD administrator.</p>
           <p class="demo-credentials"><strong>Preview admin</strong><br>Username: <code>admin</code><br>Password: <code>Admin123!</code></p>
           <p class="prototype-note"><span aria-hidden="true">i</span> Demo only. Your signed-in preview identity stays in this tab after refresh; accounts and passwords otherwise reset. Do not use real credentials.</p>
@@ -561,8 +575,10 @@
               </div>
               <div class="heading-actions" id="records-actions">
                 <a class="button button-outline is-hidden" id="source-csv-download" href="data/fab-examination-A-AH.csv" download>Download full A–AH CSV</a>
+                <button class="button button-primary is-hidden" id="scan-examination-request" type="button">Scan request barcode</button>
                 <button class="button button-outline" id="export-button" type="button"><span>↓</span> Export CSV</button>
                 <button class="button button-outline is-hidden" id="manage-accreditation" type="button">Company accreditation</button>
+                <button class="button button-outline is-hidden" id="migrate-weigh-slip-numbers" type="button">Combine existing slip numbers</button>
                 <button class="button button-primary" id="add-record" type="button"><span>＋</span> Add weighbridge entry</button>
               </div>
             </div>
@@ -745,6 +761,36 @@
 
           <section class="view-panel is-hidden" id="statistical-report-view">
             <div class="page-heading records-heading">
+              <div><p class="eyebrow">IMPORT &amp; EXPORT</p><h1>Statistical Report</h1><p class="muted">Review transactions and transport counts by reporting period.</p></div>
+            </div>
+            <div class="stat-report-filters panel">
+              <label class="field"><span>Source</span><select id="trade-report-source"><option value="current">Current examination records</option><option value="historical">Local 2019 or 2020 workbook</option></select></label>
+              <label class="field"><span>Year</span><input id="trade-report-year" type="number" min="1900" max="9999" step="1"></label>
+              <label class="field"><span>Period</span><select id="trade-report-period"><option value="day">Daily</option><option value="month">Monthly</option><option value="half">Semi-annual</option><option value="year">Annual</option></select></label>
+              <label class="field"><span>Direction</span><select id="trade-report-direction"><option value="IMPORT">Import</option><option value="EXPORT">Export</option></select></label>
+              <label class="field"><span>Local workbook</span><input id="trade-report-file" type="file" accept=".xlsx"></label>
+            </div>
+            <p class="monitoring-period-note">The workbook is read locally in your browser and is not uploaded or saved. Select it again after reloading the page. Current and historical figures are never combined.</p>
+            <p id="trade-report-status" role="status" aria-live="polite"></p>
+            <section class="panel records-panel">
+              <div class="table-toolbar"><div class="table-context"><strong>Period totals</strong></div></div>
+              <p id="trade-report-note" class="monitoring-period-note"></p>
+              <div class="table-wrap"><table id="trade-report-summary"><thead></thead><tbody></tbody></table></div>
+            </section>
+            <section class="panel records-panel">
+              <div class="table-toolbar"><div class="table-context"><strong>Source records</strong></div><label class="field"><span>Records</span><select id="trade-report-detail-type"><option value="transactions">Transactions</option><option value="trucks">Historical truck records</option></select></label></div>
+              <div class="table-wrap"><table id="trade-report-details"><thead></thead><tbody></tbody></table></div>
+              <div class="table-footer"><span id="trade-report-count" role="status"></span><div class="pager"><button class="button button-outline" id="trade-report-previous" type="button">Previous</button><span id="trade-report-page"></span><button class="button button-outline" id="trade-report-next" type="button">Next</button></div></div>
+            </section>
+            <section class="panel records-panel" id="trade-report-workbook" hidden>
+              <div class="table-toolbar"><div class="table-context"><strong>Workbook sheets</strong></div><label class="field"><span>Sheet</span><select id="trade-report-sheet"></select></label></div>
+              <p class="monitoring-period-note">Original cell values are shown by row and column; empty rows and columns are omitted. Sheet contents are not filtered by the report controls.</p>
+              <div class="table-footer"><span id="trade-report-sheet-columns" role="status"></span><div class="pager"><button class="button button-outline" id="trade-report-column-previous" type="button">Previous columns</button><button class="button button-outline" id="trade-report-column-next" type="button">Next columns</button></div></div>
+              <div class="table-wrap"><table id="trade-report-sheet-table"><thead></thead><tbody></tbody></table></div>
+              <div class="table-footer"><span id="trade-report-sheet-count" role="status"></span><div class="pager"><button class="button button-outline" id="trade-report-sheet-previous" type="button">Previous</button><span id="trade-report-sheet-page"></span><button class="button button-outline" id="trade-report-sheet-next" type="button">Next</button></div></div>
+            </section>
+            <div hidden>
+            <div class="page-heading records-heading">
               <div>
                 <p class="eyebrow">HISTORICAL &amp; CURRENT REPORTS</p>
                 <h1>EAD Statistical Report</h1>
@@ -909,6 +955,7 @@
                 <div class="table-wrap stat-report-table-wrap"><table id="stat-report-trucks"><thead></thead><tbody></tbody></table></div>
               </section>
               <p class="sample-disclaimer">The Excel download contains the complete October workbook, including its source sheets and report tabs.</p>
+            </div>
             </div>
           </section>
 
@@ -1114,6 +1161,39 @@
         </div>
         <div id="print-request-fields" class="print-request-fields"></div>
         <p class="modal-note print-request-note">Use your browser’s print dialog to print this request or choose <strong>Save as PDF</strong>.</p>
+      </section>
+    </div>
+    <div id="examination-request-scan-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal examination-request-scan-modal" role="dialog" aria-modal="true" aria-labelledby="examination-request-scan-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">DOCUMENT EXAMINER</p><h2 id="examination-request-scan-title">Scan examination request</h2></div>
+          <button id="examination-request-scan-close" class="icon-button" type="button" aria-label="Close barcode scanner">×</button>
+        </div>
+        <p class="modal-note">Allow camera access to scan the client’s barcode, or enter the control number manually.</p>
+        <video id="examination-request-video" class="examination-request-video" autoplay muted playsinline hidden></video>
+        <p id="examination-request-scan-status" class="examination-request-scan-status" role="status" aria-live="polite"></p>
+        <form id="examination-request-reference-form" class="examination-request-reference-form">
+          <label class="field"><span>Control number</span><input id="examination-request-reference" name="controlNumber" type="text" placeholder="ERF-00001-26" autocomplete="off" required></label>
+          <button class="button button-outline" type="submit">Find request</button>
+        </form>
+      </section>
+    </div>
+    <div id="examination-request-detail-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal examination-request-detail-modal" role="dialog" aria-modal="true" aria-labelledby="examination-request-detail-title">
+        <div class="modal-heading">
+          <div><p class="eyebrow">EXAMINATION REQUEST</p><h2 id="examination-request-detail-title">Request details</h2></div>
+          <button id="examination-request-detail-close" class="icon-button" type="button" aria-label="Close request details">×</button>
+        </div>
+        <div class="examination-request-detail-summary">
+          <strong id="examination-request-detail-control"></strong>
+          <span id="examination-request-detail-status"></span>
+        </div>
+        <div id="examination-request-detail-content" class="examination-request-detail-content"></div>
+        <p id="examination-request-action-note" class="modal-note" role="status" aria-live="polite"></p>
+        <div class="modal-actions examination-request-actions">
+          <button class="button button-danger" id="examination-request-cancelled" type="button">CANCELLED</button>
+          <button class="button button-primary" id="examination-request-examined" type="button">EXAMINED</button>
+        </div>
       </section>
     </div>
     <div id="manual-permit-modal" class="modal-backdrop is-hidden" role="presentation">

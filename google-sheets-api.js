@@ -50,7 +50,9 @@
       }
 
       function onMessage(event) {
-        if (event.source !== iframe.contentWindow) return;
+        const responseFrame = iframe.contentWindow?.frames[0]?.frames[0];
+        if (event.source !== responseFrame ||
+            !/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(event.origin)) return;
         const message = event.data;
         if (!message || message.requestId !== requestId) return;
         finish(null, message.response);

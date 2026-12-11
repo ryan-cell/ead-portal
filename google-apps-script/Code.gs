@@ -1,7 +1,7 @@
 const PORTAL_CONFIG = {
-  examinationSpreadsheetId: "1ztpFt4sF9evjmM_d3s5IpRVDKnRg_kUcFTJQhIuHWxQ",
+  examinationSpreadsheetId: "1zd8MhvmGawc9eYB6w-fLZbUkVIo4-BoPuVWik2qRkyA",
   examinationSheetId: 740496544,
-  weighbridgeSpreadsheetId: "1Db9p7qFapfaharScw2vG7ZlPRwqAtUFWxJxgxVfwt90",
+  weighbridgeSpreadsheetId: "1GZi8fdw-U_tcJkQm6wTHpPuu6aL5eVjbLGysm6sDZ4Q",
   weighbridgeSheetId: 470700951,
   examinationColumns: 34,
   weighbridgeColumns: 20,
@@ -80,7 +80,7 @@ const MANUAL_PERMIT_SCOPES_BY_TYPE = {
   PBO: ["Enterprise"],
   ENGP: ["Enterprise", "Business"],
   EXGP: ["Enterprise", "Business"],
-  "Transfer Notification": ["Enterprise", "Business"]
+  "Transfer Notification": ["Enterprise"]
 };
 const MANUAL_PERMIT_STATUSES = ["Pending Staff Review", "Returned", "Rejected", "Recommended", "Approved", "Issued", "Completed"];
 const SCRAP_TRADER_FIELD_NAMES = [
@@ -169,7 +169,7 @@ function portalResponse_(requestId, response) {
     .replace(/>/g, "\\u003e")
     .replace(/&/g, "\\u0026");
   return HtmlService.createHtmlOutput(
-    `<script>parent.postMessage(${message}, "*");</script>`
+    `<script>parent.parent.parent.postMessage(${message}, "*");</script>`
   ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -198,9 +198,13 @@ function dispatchPortalRequest_(request) {
   if (action === "saveScrapTraderApplication") return saveScrapTraderApplication_(request);
   if (action === "deleteScrapTraderApplication") return deleteScrapTraderApplication_(request);
   if (action === "syncRecords") return syncRecords_(user, request);
+  if (action === "createWeighbridgeRecord") return createWeighbridgeRecord_(user, request);
+  if (action === "migrateWeighSlipNumbers") return migrateWeighSlipNumbers_(user);
   if (action === "setExaminationClearer") return setExaminationClearer_(request);
-  if (action === "saveRecord") return saveRecord_(user, request);
-  if (action === "deleteRecord") return deleteRecord_(user, request);
+  if (action === "getExaminationRequest") return getExaminationRequest_(user, request);
+  if (action === "setExaminationRequestStatus") return setExaminationRequestStatus_(user, request);
+  if (action === "saveRecord") return saveRecordLocked_(user, request);
+  if (action === "deleteRecord") return deleteRecordLocked_(user, request);
   if (action === "saveAccreditations") return saveAccreditations_(user, request);
   if (action === "listUsers") return listUsers_(user);
   if (action === "saveUser") return saveUser_(user, request);
@@ -258,6 +262,38 @@ function setupPortal() {
 
   properties.deleteProperty("BOOTSTRAP_ADMIN_PASSWORD");
   return "Portal tabs and sheet record IDs are ready. Remove the bootstrap username property after confirming sign-in.";
+}
+
+function recoverPortalAdministrator() {
+  const properties = PropertiesService.getScriptProperties();
+  const password = String(properties.getProperty("RECOVERY_ADMIN_PASSWORD") || "");
+  if (password.length < 12 || password.length > 256) {
+    throw new Error("Set RECOVERY_ADMIN_PASSWORD to a password between 12 and 256 characters in Script Properties.");
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another account is being updated. Please retry.");
+  try {
+    const sheet = getUserSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) throw new Error("No portal accounts exist. Run setupPortal to create the first administrator.");
+    const rows = sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
+    const administrators = rows.map((row, index) => ({ row, sheetRow: index + 2 }))
+      .filter(({ row }) => String(row[4]).toLowerCase() === "administrator" && row[5] === "Active");
+    if (administrators.length !== 1) {
+      throw new Error("Recovery requires exactly one active administrator. Contact an existing administrator or review the portal accounts.");
+    }
+    const administrator = administrators[0];
+    const username = String(administrator.row[1]).trim();
+    if (!isValidUsername_(username)) throw new Error("The administrator username is invalid. Review the portal accounts.");
+    const salt = Utilities.getUuid().replace(/-/g, "");
+    const passwordHash = hashPassword_(password, salt);
+    sheet.getRange(administrator.sheetRow, 8, 1, 2).setValues([[salt, passwordHash]]);
+    SpreadsheetApp.flush();
+    properties.deleteProperty("RECOVERY_ADMIN_PASSWORD");
+    Logger.log(`Administrator password reset. Sign-in username: ${username}`);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function authorizeRequestEmails() {
@@ -1969,6 +2005,213 @@ function setExaminationClearer_(request) {
   }
 }
 
+function requireExaminationExaminer_(user) {
+  const allowedPositions = ["Document Examiner I", "Document Examiner II", "Document Examiner III"];
+  if (!allowedPositions.includes(user.position) && user.position.toLowerCase() !== "administrator") {
+    throw new Error("Document Examiner access is required to scan or update an examination request.");
+  }
+}
+
+function getExaminationRequest_(user, request) {
+  requireExaminationExaminer_(user);
+  const controlNumber = String(request.controlNumber || "").trim().toUpperCase();
+  if (!/^ERF-\d+-\d{2}$/.test(controlNumber)) throw new Error("Enter a valid examination control number.");
+  const sheet = getDataSheet_("examination");
+  const idColumn = ensureRecordIdColumn_(sheet, PORTAL_CONFIG.examinationColumns);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error("No examination request was found for that control number.");
+  const rowCount = lastRow - 1;
+  const values = sheet.getRange(2, 1, rowCount, PORTAL_CONFIG.examinationColumns).getDisplayValues();
+  const recordIds = sheet.getRange(2, idColumn, rowCount, 1).getDisplayValues();
+  const records = [];
+  values.forEach((row, index) => {
+    if (String(row[2]).trim().toUpperCase() !== controlNumber) return;
+    const record = { recordId: recordIds[index][0] };
+    row.forEach((value, column) => { record[`column${column}`] = value; });
+    records.push(record);
+  });
+  if (!records.length) throw new Error("No examination request was found for that control number.");
+  let clientEmail = "";
+  const requestSheet = ensureTab_(
+    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.requests,
+    REQUEST_HEADERS
+  );
+  if (requestSheet.getLastRow() > 1) {
+    const logRange = requestSheet.getRange(2, 3, requestSheet.getLastRow() - 1, 1);
+    const matchingLog = logRange.createTextFinder(controlNumber).matchEntireCell(false).findNext();
+    if (matchingLog) {
+      const requestData = JSON.parse(String(matchingLog.getValue() || "{}"));
+      if (Array.isArray(requestData.fields) && String(requestData.fields[2] || "").trim().toUpperCase() === controlNumber) {
+        clientEmail = String(requestSheet.getRange(matchingLog.getRow(), 2).getDisplayValue() || "").trim();
+      }
+    }
+  }
+  records.forEach((record) => { record.clientEmail = clientEmail; });
+  return { controlNumber, records };
+}
+
+function setExaminationRequestStatus_(user, request) {
+  requireExaminationExaminer_(user);
+  const controlNumber = String(request.controlNumber || "").trim().toUpperCase();
+  const status = String(request.status || "").trim().toUpperCase();
+  const expectedStatuses = request.expectedStatuses;
+  if (!/^ERF-\d+-\d{2}$/.test(controlNumber) || !["EXAMINED", "CANCELLED"].includes(status)) {
+    throw new Error("The control number or examination request status is invalid.");
+  }
+  if (!Array.isArray(expectedStatuses) || !expectedStatuses.length || expectedStatuses.length > 1000 ||
+      expectedStatuses.some((item) => !item || typeof item.recordId !== "string" ||
+        typeof item.status !== "string" || !item.recordId)) {
+    throw new Error("Refresh the examination request before updating its status.");
+  }
+  const expectedById = new Map(expectedStatuses.map((item) => [item.recordId, item.status]));
+  if (expectedById.size !== expectedStatuses.length) {
+    throw new Error("The examination request contains duplicate record identifiers. Refresh and retry.");
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another examination request is being updated. Please retry.");
+  try {
+    const sheet = getDataSheet_("examination");
+    const idColumn = ensureRecordIdColumn_(sheet, PORTAL_CONFIG.examinationColumns);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) throw new Error("The examination request no longer exists. Refresh and retry.");
+    const rowCount = lastRow - 1;
+    const controlNumbers = sheet.getRange(2, 3, rowCount, 1).getDisplayValues();
+    const statuses = sheet.getRange(2, 33, rowCount, 1).getDisplayValues();
+    const recordIds = sheet.getRange(2, idColumn, rowCount, 1).getDisplayValues();
+    const matchingRows = [];
+    for (let index = 0; index < rowCount; index += 1) {
+      if (String(controlNumbers[index][0]).trim().toUpperCase() !== controlNumber) continue;
+      const recordId = recordIds[index][0];
+      if (!recordId || expectedById.get(recordId) !== statuses[index][0]) {
+        throw new Error("The examination request changed. Refresh the records and scan again.");
+      }
+      matchingRows.push({ row: index + 2, recordId, status: statuses[index][0] });
+    }
+    if (!matchingRows.length || matchingRows.length !== expectedById.size) {
+      throw new Error("The examination request changed. Refresh the records and scan again.");
+    }
+    if (matchingRows.some((record) => ["EXAMINED", "CANCELLED"].includes(record.status)) &&
+        !matchingRows.every((record) => record.status === status)) {
+      throw new Error("This examination request has already been finalized. Refresh the records.");
+    }
+    matchingRows.forEach(({ row }) => sheet.getRange(row, 33).setValue(status));
+    SpreadsheetApp.flush();
+    return { controlNumber, status, updatedCount: matchingRows.length };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function weighSlipSequence_(sheet, numberToRemember) {
+  const year = Utilities.formatDate(new Date(), "Asia/Manila", "yyyy");
+  const yy = year.slice(-2);
+  const key = `WEIGH_SLIP_SEQUENCE_${year}`;
+  const properties = PropertiesService.getScriptProperties();
+  const stored = properties.getProperty(key);
+  let highest = stored === null ? 0 : Number(stored);
+  if ((stored !== null && !/^\d+$/.test(stored)) || !Number.isSafeInteger(highest) || highest < 0) {
+    throw new Error("The saved weigh slip sequence is invalid. Contact the administrator.");
+  }
+  const pattern = new RegExp(`^WS-(\\d+)-${yy}$`, "i");
+  const consider = (number) => {
+    const match = pattern.exec(String(number || "").trim());
+    if (!match) return;
+    const serial = Number(match[1]);
+    if (!Number.isSafeInteger(serial)) throw new Error("An existing weigh slip number is too large.");
+    highest = Math.max(highest, serial);
+  };
+  if (numberToRemember !== undefined) {
+    consider(numberToRemember);
+  } else if (sheet.getLastRow() >= 2) {
+    sheet.getRange(2, 3, sheet.getLastRow() - 1, 2).getDisplayValues().forEach(([number, suffix]) => {
+      number = String(number).trim();
+      suffix = String(suffix).trim();
+      consider(number && suffix && !number.toLowerCase().endsWith(`-${suffix.toLowerCase()}`)
+        ? `${number}-${suffix}` : number || suffix);
+    });
+  }
+  if (numberToRemember !== undefined) {
+    properties.setProperty(key, String(highest));
+    return "";
+  }
+  if (highest >= Number.MAX_SAFE_INTEGER) throw new Error("The yearly weigh slip number sequence is exhausted.");
+  properties.setProperty(key, String(highest + 1));
+  return `WS-${String(highest + 1).padStart(3, "0")}-${yy}`;
+}
+
+function createWeighbridgeRecord_(user, request) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another records update is in progress. Please retry.");
+  try {
+    return saveRecord_(user, { recordType: "weighbridge", record: request.record, assignWeighSlipNumber: true });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveRecordLocked_(user, request) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another records update is in progress. Please retry.");
+  try {
+    return saveRecord_(user, request);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteRecordLocked_(user, request) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another records update is in progress. Please retry.");
+  try {
+    return deleteRecord_(user, request);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function migrateWeighSlipNumbers_(user) {
+  requireAdministrator_(user);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another records update is in progress. Please retry.");
+  try {
+    const sheet = getDataSheet_("weighbridge");
+    const count = Math.max(0, sheet.getLastRow() - 1);
+    const changes = [];
+    if (count) {
+      const range = sheet.getRange(2, 3, count, 2);
+      const values = range.getDisplayValues();
+      const formulas = range.getFormulas();
+      values.forEach(([rawNumber, rawSuffix], index) => {
+        const number = String(rawNumber).trim();
+        const suffix = String(rawSuffix).trim();
+        if (!suffix) return;
+        if (formulas[index].some(Boolean) || !/^\d{2}$/.test(suffix) ||
+            !/^WS-\d+(?:-\d{2})?$/i.test(number) ||
+            (/^WS-\d+-\d{2}$/i.test(number) && !number.endsWith(`-${suffix}`))) {
+          throw new Error(`Cannot combine weigh slip number on sheet row ${index + 2}; check its values and formulas first.`);
+        }
+        changes.push({ row: index + 2, values: [number.endsWith(`-${suffix}`) ? number : `${number}-${suffix}`, ""] });
+      });
+    }
+    try {
+      for (let index = 0; index < changes.length;) {
+        let end = index + 1;
+        while (end < changes.length && changes[end].row === changes[end - 1].row + 1) end++;
+        sheet.getRange(changes[index].row, 3, end - index, 2).setValues(changes.slice(index, end).map((change) => change.values));
+        index = end;
+      }
+      SpreadsheetApp.flush();
+      return { count: changes.length, records: readRecords_("weighbridge").records };
+    } catch (error) {
+      throw new Error(`Migration may be partially applied. Refresh and retry after correcting the error: ${error.message}`);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function saveRecord_(user, request) {
   const type = request.recordType;
   const isExamination = type === "examination";
@@ -1994,6 +2237,9 @@ function saveRecord_(user, request) {
     row = Math.max(sheet.getLastRow() + 1, 2);
   }
   if (!isExamination) {
+    if (!recordId && request.assignWeighSlipNumber !== true) {
+      throw new Error("Update the portal before creating a weighbridge record.");
+    }
     const previous = recordId ? sheet.getRange(row, 19, 1, 2).getDisplayValues()[0] : ["", ""];
     const staff = listManualPermitStaff_();
     ["column18", "column19"].forEach((field, index) => {
@@ -2005,13 +2251,28 @@ function saveRecord_(user, request) {
     });
   }
   const accreditationColumn = hasAccreditation ? weighbridgeAccreditationColumn_(sheet, true) : 0;
+  if (!isExamination) {
+    if (recordId) {
+      const existingNumber = sheet.getRange(row, 3, 1, 2).getDisplayValues()[0];
+      values[2] = safeSheetText_(existingNumber[0]);
+      values[3] = safeSheetText_(existingNumber[1]);
+      const hiddenFields = sheet.getRange(row, 11, 1, 2);
+      const existingValues = hiddenFields.getValues()[0];
+      const existingFormulas = hiddenFields.getFormulas()[0];
+      values[10] = existingFormulas[0] || existingValues[0];
+      values[11] = existingFormulas[1] || existingValues[1];
+    } else {
+      values[2] = weighSlipSequence_(sheet);
+      values[3] = "";
+    }
+  }
   sheet.getRange(row, 1, 1, columns).setValues([values]);
   if (accreditationColumn) sheet.getRange(row, accreditationColumn).setValue(record.accreditation);
   if (!recordId) {
     recordId = Utilities.getUuid();
     sheet.getRange(row, idColumn).setValue(recordId);
   }
-  return { recordId };
+  return { recordId, ...(!isExamination && request.assignWeighSlipNumber === true ? { controlNumber: values[2] } : {}) };
 }
 
 function syncRecords_(user, request) {
@@ -2048,6 +2309,9 @@ function deleteRecord_(user, request) {
     .createTextFinder(recordId).matchEntireCell(true).findNext();
   if (!found) throw new Error("The record no longer exists. Refresh and retry.");
   if (type === "weighbridge") {
+    const [number, suffix] = sheet.getRange(found.getRow(), 3, 1, 2).getDisplayValues()[0].map((value) => String(value).trim());
+    weighSlipSequence_(sheet, number && suffix && !number.toLowerCase().endsWith(`-${suffix.toLowerCase()}`)
+      ? `${number}-${suffix}` : number || suffix);
     const accreditationColumn = weighbridgeAccreditationColumn_(sheet, false);
     if (accreditationColumn) sheet.getRange(found.getRow(), accreditationColumn).clearContent();
   }

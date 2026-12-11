@@ -14,6 +14,7 @@
     <script src="google-sheets-config.js" defer></script>
     <script src="google-sheets-api.js" defer></script>
     <script src="form-uppercase.js" defer></script>
+    <script src="barcode.js" defer></script>
     <script src="request-examination.js" defer></script>
   </head>
   <body>
@@ -48,13 +49,19 @@
           <div>
             <p class="eyebrow">AUTHORITY OF THE FREEPORT AREA OF BATAAN</p>
             <h1 id="form-title">Examination Request Form</h1>
-            <p class="intro">Complete the client and examination details below. A control number is assigned when you submit, and a confirmation is emailed to you.</p>
+            <p class="intro">Complete the client and examination details below. When connected, a control number and barcode are provided after successful submission, and a confirmation is emailed to you.</p>
           </div>
         </div>
 
-        <div class="form-notice" id="request-form-notice"><span aria-hidden="true">i</span> This is a demonstration form only. It does not send or save requests. Do not enter sensitive information; contact EAD directly to file an official request.</div>
+        <div class="form-notice" id="request-form-notice"><span aria-hidden="true">i</span> Preview mode only: this form does not send or save requests, so it cannot issue a control number or barcode. Connect the Google Sheets backend to enable official submissions.</div>
 
         <form id="public-examination-form" class="public-examination-form">
+          <section id="request-barcode-panel" class="request-barcode-panel" aria-live="polite" hidden>
+            <h2>Request barcode</h2>
+            <p>Show this barcode to an EAD document examiner to retrieve your request. Keep your control number for reference.</p>
+            <div id="request-barcode-code" class="request-barcode-code"></div>
+            <strong id="request-barcode-reference"></strong>
+          </section>
           <div class="request-fields" id="request-fields"></div>
           <button class="submit-request" type="submit">Submit examination request</button>
           <p id="request-confirmation" class="request-confirmation" role="status" aria-live="polite"></p>
