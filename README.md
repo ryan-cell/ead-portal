@@ -12,6 +12,8 @@ The configured portal workbooks are the [examination working copy](https://docs.
 
 New manual-permit and scrap-trader records use separate tabs in the examination working copy. Historical records in the separate Excel workbooks are not imported. The copied workbooks include their original bound Apps Script projects; do not run those projects without reviewing them, as they may still refer to other files.
 
+The separate Scrap and Waste Disposal form uses its own `Scrap and Waste Disposal` tab in the examination working copy. Clients select an enterprise from examination records and enter hazardous and/or non-hazardous items. A yearly Manila-time `SWDF-0001-26` reference is assigned on submission; preview references are prefixed `PREVIEW-` and remain only in the same browser. Print the submission summary, attach it to the linked official form, and obtain handwritten signatures in person; the summary is not a replacement for the official form. Submission is not approval: staff record the externally signed FFD–EUD approval or denial, including the approved material categories, official's name and date, and may record EAD examination findings. These entries are not electronic signatures. Connected records are shared through Apps Script; preview records are not copied when connecting. Back up the workbook, deploy the site and updated Apps Script together, and run `setupPortal` to create the new tab.
+
 ## Connect Google Sheets
 
 The browser must not access the spreadsheets with an owner credential. A Google Apps Script web app runs as its deploying owner and mediates access. The script source and manifest are in [`google-apps-script/`](./google-apps-script/).

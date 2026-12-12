@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Scrap and Waste Disposal Form | EAD</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="request-examination.css">
+    <link rel="stylesheet" href="waste-disposal.css">
+    <script src="theme-toggle.js" defer></script>
+    <script src="data/fab-examination-data.js" defer></script>
+    <script src="waste-disposal-config.js" defer></script>
+    <script src="assets/vendor/pdf-lib/pdf-lib.min.js" defer></script>
+    <script src="data/waste-disposal-template.js" defer></script>
+    <script src="waste-disposal-pdf.js" defer></script>
+    <script src="google-sheets-config.js" defer></script>
+    <script src="google-sheets-api.js" defer></script>
+    <script src="waste-disposal.js" defer></script>
+  </head>
+  <body>
+    <main class="request-page">
+      <header class="request-header">
+        <a class="brand" href="index.html"><span class="brand-mark"><img src="favicon.svg" alt=""></span><span>EAD <b>Portal</b></span></a>
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Toggle dark mode">Theme</button>
+      </header>
+      <section class="request-card">
+        <div class="form-heading"><div class="form-icon">SW</div><div>
+          <p class="eyebrow">AUTHORITY OF THE FREEPORT AREA OF BATAAN</p>
+          <h1>Scrap and Waste Disposal Form</h1>
+          <p class="intro">Complete the details, submit, then open the filled official form, print it, and sign it by hand. <a href="EAD-FM-014%20Rev.%2003%20Scrap%20and%20Waste%20Disposal%20Form%20(effective%20Nov%2020,%202025).pdf" target="_blank" rel="noopener noreferrer">Blank EAD-FM-014 Rev. 03 form</a>. Submission is not an approval.</p>
+        </div></div>
+        <form id="waste-disposal-form" class="public-examination-form">
+          <h2>Company details</h2>
+          <div class="request-fields">
+            <label class="request-field"><span>Enterprise *</span><select name="company" required disabled><option value="">Loading companies...</option></select></label>
+            <label class="request-field"><span>Reference number</span><input name="referenceNumber" readonly placeholder="Assigned on submission"></label>
+            <label class="request-field"><span>Enterprise contact person *</span><input name="enterpriseContact" maxlength="200" required></label>
+            <label class="request-field"><span>Enterprise contact number *</span><input name="enterprisePhone" maxlength="100" required></label>
+            <label class="request-field"><span>Contact email *</span><input name="email" type="email" maxlength="254" required></label>
+            <label class="request-field"><span>Date of disposal *</span><input name="disposalDate" type="date" required></label>
+            <label class="request-field"><span>Accredited scrap buyer *</span><input name="buyer" maxlength="200" required></label>
+            <label class="request-field"><span>Buyer contact person *</span><input name="buyerContact" maxlength="200" required></label>
+            <label class="request-field"><span>Buyer contact number *</span><input name="buyerPhone" maxlength="100" required></label>
+            <label class="request-field"><span>Number of carriers *</span><input name="carrierCount" type="number" min="1" max="9999" step="1" required></label>
+            <label class="request-field"><span>Plate numbers *</span><input name="plates" maxlength="500" required></label>
+            <label class="request-field"><span>Enterprise authorized official's printed name *</span><input name="officialName" maxlength="200" required></label>
+          </div>
+          <p>Describe items as specifically as possible. Enter at least one item in either table.</p>
+          <section class="waste-materials" data-materials="hazardous">
+            <h2>Hazardous materials</h2>
+            <div class="waste-rows"></div>
+            <button type="button" class="request-secondary-button" data-add-row>Add hazardous item</button>
+          </section>
+          <section class="waste-materials" data-materials="nonHazardous">
+            <h2>Non-hazardous materials</h2>
+            <div class="waste-rows"></div>
+            <button type="button" class="request-secondary-button" data-add-row>Add non-hazardous item</button>
+          </section>
+          <label class="waste-confirm"><input type="checkbox" name="declaration" required> I declare that the information is true and complete. I will personally sign the printed form.</label>
+          <div class="waste-signatures">
+            <p>Enterprise authorized official (printed name and handwritten signature): __________________________</p>
+            <p>FFD–EUD authorized official (handwritten signature): __________________________</p>
+            <p>EAD examiner (handwritten signature): __________________________</p>
+          </div>
+          <button class="submit-request" type="submit">Submit disposal form</button>
+          <button class="request-secondary-button" id="waste-print" type="button" hidden>Open filled official form (PDF)</button>
+          <p id="waste-status" class="request-confirmation" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <section id="waste-printout" class="waste-printout" aria-hidden="true"></section>
+      <footer class="request-footer">EAD Portal · Scrap and waste disposal</footer>
+    </main>
+  </body>
+</html>

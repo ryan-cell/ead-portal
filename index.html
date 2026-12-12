@@ -14,6 +14,9 @@
     <script src="examination-config.js" defer></script>
     <script src="manual-permit-config.js" defer></script>
     <script src="scrap-trader-config.js" defer></script>
+    <script src="waste-disposal-config.js" defer></script>
+    <script src="data/waste-disposal-template.js" defer></script>
+    <script src="waste-disposal-pdf.js" defer></script>
     <script src="assets/vendor/pdf-lib/pdf-lib.min.js" defer></script>
     <script src="data/pbi-template.js" defer></script>
     <script src="data/manual-permit-templates.js" defer></script>
@@ -24,6 +27,7 @@
     <script src="google-sheets-api.js" defer></script>
     <script src="form-uppercase.js" defer></script>
     <script src="barcode.js" defer></script>
+    <script src="waste-disposal-monitoring.js" defer></script>
     <script src="app.js" defer></script>
     <script src="import-export-report.js" defer></script>
     <script src="client-faqs.js" defer></script>
@@ -144,6 +148,7 @@
             <a class="button button-primary" href="request-examination.html">Examination request <span aria-hidden="true">→</span></a>
             <a class="button button-outline" href="manual-permit.html">Manual permit application <span aria-hidden="true">→</span></a>
             <a class="button button-outline" href="scrap-trader.html">Scrap trader accreditation <span aria-hidden="true">→</span></a>
+            <a class="button button-outline" href="waste-disposal.html">Scrap and waste disposal <span aria-hidden="true">→</span></a>
           </div>
         </section>
 
@@ -280,6 +285,7 @@
           <button class="nav-item" data-view="examiner-schedule"><span class="nav-icon">▦</span>Examiner Area Assignment</button>
           <button class="nav-item" data-view="manual-permits"><span class="nav-icon">▣</span>Manual Permit Monitoring</button>
           <button class="nav-item" data-view="scrap-trader"><span class="nav-icon">▤</span>Scrap Trader Accreditation</button>
+          <button class="nav-item" data-view="waste-disposal"><span class="nav-icon">▤</span>Scrap and Waste Disposal</button>
           <button class="nav-item" data-view="weighbridge"><span class="nav-icon">▦</span>Weighbridge Monitoring</button>
           <button class="nav-item" data-view="statistical-report"><span class="nav-icon">▥</span>Statistical Report</button>
           <button class="nav-item" data-view="client-faq"><span class="nav-icon">?</span>Client FAQ</button>
@@ -757,6 +763,41 @@
               </div>
             </section>
             <div class="sample-disclaimer"><span>i</span> Connected records are stored in the Scrap Trader Accreditation tab. Preview records remain in this browser and are not shared.</div>
+          </section>
+
+          <section class="view-panel is-hidden" id="waste-disposal-view">
+            <div class="page-heading records-heading">
+              <div><p class="eyebrow">CLIENT FORMS &amp; EXTERNAL ENDORSEMENTS</p><h1>Scrap and Waste Disposal</h1><p class="muted">Review submissions and record FFD–EUD decisions signed outside the portal.</p></div>
+              <div class="heading-actions"><a class="button button-outline" href="waste-disposal.html" target="_blank" rel="noreferrer">Open client form</a><button class="button button-outline" id="waste-refresh" type="button">Refresh</button></div>
+            </div>
+            <section class="panel records-panel">
+              <div class="table-toolbar">
+                <div class="table-context"><strong id="waste-count">0 records</strong><span id="waste-monitor-status" role="status" aria-live="polite"></span></div>
+                <div class="scrap-trader-controls">
+                  <select id="waste-filter" aria-label="Filter by endorsement status"><option value="">All statuses</option><option>Pending endorsement</option><option>Approved for disposal</option><option>Denied for disposal</option></select>
+                  <label class="search-field"><span aria-hidden="true">⌕</span><input id="waste-search" type="search" placeholder="Search reference, enterprise, buyer" aria-label="Search disposal forms"></label>
+                </div>
+              </div>
+              <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Enterprise</th><th>Disposal date</th><th>FFD–EUD decision</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
+            </section>
+            <section id="waste-review" class="panel records-panel" hidden>
+              <h2>Review disposal form</h2>
+              <div id="waste-details"></div>
+              <form id="waste-review-form">
+                <p>Record the decision and official's name only after the physical form is signed by FFD–EUD. This is not a digital approval or signature.</p>
+                <div class="scrap-admin-grid">
+                  <label class="field"><span>External endorsement decision</span><select name="status" required><option>Pending endorsement</option><option>Approved for disposal</option><option>Denied for disposal</option></select></label>
+                  <label><input name="approvedHazardous" type="checkbox"> Hazardous materials approved</label>
+                  <label><input name="approvedNonHazardous" type="checkbox"> Non-hazardous materials approved</label>
+                  <label class="field"><span>FFD–EUD official's printed name</span><input name="endorsementOfficial" maxlength="200"></label>
+                  <label class="field"><span>Endorsement date</span><input name="endorsementDate" type="date"></label>
+                  <label class="field"><span>Denial reason</span><textarea name="denialReason" maxlength="2000"></textarea></label>
+                  <label class="field"><span>EAD examiner's printed name</span><input name="examiner" maxlength="200"></label>
+                  <label class="field"><span>Examination findings</span><textarea name="examinationFindings" maxlength="2000"></textarea></label>
+                </div>
+                <div class="heading-actions"><button class="button button-primary" type="submit">Save review</button><button class="button button-outline" id="waste-review-print" type="button">Open filled official form (PDF)</button><button class="button button-outline" id="waste-review-close" type="button">Close</button></div>
+              </form>
+            </section>
           </section>
 
           <section class="view-panel is-hidden" id="statistical-report-view">
@@ -1287,5 +1328,6 @@
       </section>
     </div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <section id="waste-staff-print" hidden></section>
   </body>
 </html>

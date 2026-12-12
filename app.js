@@ -155,7 +155,7 @@ let examinationScanTimer = null;
 let examinationScanActive = false;
 const previewSessionKey = "ead-preview-session-v1";
 const staffViewKey = "ead-staff-view";
-const staffViews = ["overview", "examinations", "examiner-schedule", "manual-permits", "scrap-trader", "weighbridge", "statistical-report", "client-faq", "other", "users"];
+const staffViews = ["overview", "examinations", "examiner-schedule", "manual-permits", "scrap-trader", "waste-disposal", "weighbridge", "statistical-report", "client-faq", "other", "users"];
 let eadSessionToken = readSessionItem("ead-portal-session") || "";
 let authGeneration = 0;
 const examinationClearerPositions = ["Document Examiner I", "Document Examiner II", "Document Examiner III"];
@@ -733,6 +733,7 @@ function exitPreview() {
       !window.confirm("Discard the unsaved monthly report and sign out?")) return;
   if (window.EADMonthlyStatReport) window.EADMonthlyStatReport.reset();
   if (window.EADFaqAdmin) window.EADFaqAdmin.reset();
+  if (window.EADWasteMonitoring) window.EADWasteMonitoring.reset();
   authGeneration += 1;
   const token = eadSessionToken;
   eadSessionToken = "";
@@ -773,19 +774,20 @@ function setView(view) {
   document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
     item.classList.toggle("is-active", item.dataset.view === view);
   });
-  const viewTitles = { overview: "Dashboard", examinations: views.examinations.title, "examiner-schedule": "Examiner Area Assignment", "manual-permits": "Manual Permit Monitoring", "scrap-trader": "Scrap Trader Accreditation", weighbridge: views.weighbridge.title, "statistical-report": "Statistical Report", "client-faq": "Client FAQ", other: "Other records", users: "User accounts" };
+  const viewTitles = { overview: "Dashboard", examinations: views.examinations.title, "examiner-schedule": "Examiner Area Assignment", "manual-permits": "Manual Permit Monitoring", "scrap-trader": "Scrap Trader Accreditation", "waste-disposal": "Scrap and Waste Disposal", weighbridge: views.weighbridge.title, "statistical-report": "Statistical Report", "client-faq": "Client FAQ", other: "Other records", users: "User accounts" };
   document.querySelector("#breadcrumb-current").textContent = viewTitles[view];
   overviewView.classList.toggle("is-hidden", view !== "overview");
-  recordsView.classList.toggle("is-hidden", view === "overview" || view === "users" || view === "manual-permits" || view === "scrap-trader" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq");
+  recordsView.classList.toggle("is-hidden", view === "overview" || view === "users" || view === "manual-permits" || view === "scrap-trader" || view === "waste-disposal" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq");
   usersView.classList.toggle("is-hidden", view !== "users");
   manualPermitsView.classList.toggle("is-hidden", view !== "manual-permits");
   scrapTraderView.classList.toggle("is-hidden", view !== "scrap-trader");
+  document.querySelector("#waste-disposal-view").classList.toggle("is-hidden", view !== "waste-disposal");
   examinerScheduleView.classList.toggle("is-hidden", view !== "examiner-schedule");
   statisticalReportView.classList.toggle("is-hidden", view !== "statistical-report");
   document.querySelector("#client-faq-view").classList.toggle("is-hidden", view !== "client-faq");
   document.querySelector("#sidebar").classList.remove("is-open");
 
-  if (view === "overview" || view === "users" || view === "manual-permits" || view === "scrap-trader" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq") {
+  if (view === "overview" || view === "users" || view === "manual-permits" || view === "scrap-trader" || view === "waste-disposal" || view === "examiner-schedule" || view === "statistical-report" || view === "client-faq") {
     if (view === "overview") {
       renderOverviewMetrics();
       renderDashboardCharts();
@@ -794,6 +796,7 @@ function setView(view) {
     if (view === "users") renderUsers();
     if (view === "manual-permits") renderManualPermits();
     if (view === "scrap-trader") renderScrapTraderMonitoring();
+    if (view === "waste-disposal") window.EADWasteMonitoring.load({ connected: isSheetsConnected(), send: sendDatabaseRequest, userName: currentUser.name });
     if (view === "examiner-schedule") renderExaminerSchedule();
     if (view === "client-faq") {
       if (window.EADFaqAdmin) window.EADFaqAdmin.load();

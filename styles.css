@@ -1258,6 +1258,16 @@ tbody tr:hover { background: var(--table-hover); }
 }
 
 @media print {
+  body.printing-waste-disposal > *:not(#waste-staff-print) { display: none !important; }
+  body.printing-waste-disposal #waste-staff-print { display: block !important; color: #000; font: 11pt Arial, sans-serif; overflow-wrap: anywhere; }
+  body.printing-waste-disposal #waste-staff-print,
+  body.printing-waste-disposal #waste-staff-print * { visibility: visible !important; }
+  body.printing-waste-disposal #waste-staff-print h1 { font-size: 15pt; }
+  body.printing-waste-disposal #waste-staff-print h2 { font-size: 12pt; margin-top: 18px; }
+  body.printing-waste-disposal #waste-staff-print table { width: 100%; border-collapse: collapse; }
+  body.printing-waste-disposal #waste-staff-print th,
+  body.printing-waste-disposal #waste-staff-print td { padding: 5px; border: 1px solid #000; text-align: left; }
+  body.printing-waste-disposal #waste-staff-print .signature-line { margin: 40px 0 15px; }
   body.printing-examination-request > *:not(#print-request-modal) { display: none !important; }
   body.printing-weigh-slip > *:not(#weigh-slip-print-modal) { display: none !important; }
   body.printing-weigh-slip #weigh-slip-print-modal,

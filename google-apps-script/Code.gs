@@ -15,6 +15,7 @@ const PORTAL_TABS = {
   accreditation: "Company Accreditation",
   manualPermits: "Manual Permit Monitoring",
   scrapTraderAccreditation: "Scrap Trader Accreditation",
+  wasteDisposal: "Scrap and Waste Disposal",
   examinerSchedules: "Examiner Area Assignment",
   monthlyStatistics: "Monthly Statistical Reports",
   clientFaqs: "Client FAQ"
@@ -116,6 +117,9 @@ const SCRAP_TRADER_APPLICATION_STATUSES = [
 ];
 const SCRAP_TRADER_REQUIREMENT_STATUSES = ["Pending", "Submitted", "Not Applicable"];
 const SCRAP_TRADER_STAGE_STATUSES = ["Pending", "In Progress", "Completed"];
+const WASTE_DISPOSAL_HEADERS = ["Record ID", "Revision", "Reference Number", "Submitted At", "Company", "Status", "Record JSON"];
+const WASTE_DISPOSAL_FIELDS = ["company", "enterpriseContact", "enterprisePhone", "email", "buyer", "buyerContact", "buyerPhone", "disposalDate", "carrierCount", "plates", "officialName"];
+const WASTE_DISPOSAL_STATUSES = ["Pending endorsement", "Approved for disposal", "Denied for disposal"];
 const EXAMINER_SCHEDULE_FIELDS = [
   "createdAt", "employeeName", "shiftDate", "shiftSchedule", "dutyStatus", "assignedAreas"
 ];
@@ -179,6 +183,8 @@ function dispatchPortalRequest_(request) {
   if (action === "submitRequest") return submitPublicRequest_(request);
   if (action === "submitManualPermitRequest") return submitManualPermitRequest_(request);
   if (action === "submitScrapTraderApplication") return submitScrapTraderApplication_(request);
+  if (action === "getWasteDisposalCompanies") return { companies: wasteDisposalCompanies_() };
+  if (action === "submitWasteDisposal") return submitWasteDisposal_(request);
   if (action === "getManualPermitCorrection") return getManualPermitCorrection_(request);
   if (action === "submitManualPermitCorrection") return submitManualPermitCorrection_(request);
   if (action === "getPublicExaminerSchedule") return getPublicExaminerSchedule_(request);
@@ -197,6 +203,8 @@ function dispatchPortalRequest_(request) {
   if (action === "deleteManualPermit") return deleteManualPermit_(request);
   if (action === "saveScrapTraderApplication") return saveScrapTraderApplication_(request);
   if (action === "deleteScrapTraderApplication") return deleteScrapTraderApplication_(request);
+  if (action === "listWasteDisposal") return readWasteDisposal_();
+  if (action === "saveWasteDisposalReview") return saveWasteDisposalReview_(request, user);
   if (action === "syncRecords") return syncRecords_(user, request);
   if (action === "createWeighbridgeRecord") return createWeighbridgeRecord_(user, request);
   if (action === "migrateWeighSlipNumbers") return migrateWeighSlipNumbers_(user);
@@ -232,6 +240,7 @@ function setupPortal() {
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.accreditation, ACCREDITATION_HEADERS);
   getManualPermitSheet_();
   getScrapTraderSheet_();
+  getWasteDisposalSheet_();
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.examinerSchedules, EXAMINER_SCHEDULE_HEADERS);
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.monthlyStatistics, MONTHLY_STAT_HEADERS);
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.clientFaqs, CLIENT_FAQ_HEADERS);
@@ -764,6 +773,158 @@ function deleteScrapTraderApplication_(request) {
     lock.releaseLock();
   }
   return { deleted: true };
+}
+
+function getWasteDisposalSheet_() {
+  return ensureTab_(SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId), PORTAL_TABS.wasteDisposal, WASTE_DISPOSAL_HEADERS);
+}
+
+function wasteDisposalCompanies_() {
+  const sheet = getDataSheet_("examination");
+  if (sheet.getLastRow() < 2) return [];
+  return [...new Set(sheet.getRange(2, 4, sheet.getLastRow() - 1, 1).getDisplayValues().map(([name]) => name.trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+}
+
+function wasteDisposalRecord_(row) {
+  if (!row[0]) return null;
+  let record;
+  try {
+    record = JSON.parse(row[6]);
+  } catch (error) {
+    throw new Error(`Waste disposal record ${row[2] || row[0]} contains invalid data.`);
+  }
+  if (!record || typeof record !== "object" || Array.isArray(record) ||
+      record.recordId !== row[0] || record.referenceNumber !== row[2] ||
+      record.revision !== Number(row[1]) || record.status !== row[5]) {
+    throw new Error(`Waste disposal record ${row[2] || row[0]} is inconsistent.`);
+  }
+  return record;
+}
+
+function readWasteDisposal_() {
+  const sheet = getWasteDisposalSheet_();
+  if (sheet.getLastRow() < 2) return { records: [] };
+  return { records: sheet.getRange(2, 1, sheet.getLastRow() - 1, WASTE_DISPOSAL_HEADERS.length).getDisplayValues().map(wasteDisposalRecord_).filter(Boolean) };
+}
+
+function wasteDisposalRow_(record) {
+  return [record.recordId, String(record.revision), record.referenceNumber, record.submittedAt,
+    safeSheetText_(record.company), record.status, JSON.stringify(record)];
+}
+
+function normalizeWasteDisposal_(source) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error("Enter a valid disposal form.");
+  const record = {};
+  WASTE_DISPOSAL_FIELDS.forEach((field) => {
+    record[field] = String(source[field] ?? "").trim();
+    const limit = field === "plates" ? 500 : field === "email" ? 254 : field.endsWith("Phone") ? 100 : 200;
+    if (!record[field] || record[field].length > limit) throw new Error(`Complete the ${field} field within its length limit.`);
+  });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.email)) throw new Error("Enter a valid contact email.");
+  validScrapTraderDate_(record.disposalDate, "Disposal date", true);
+  if (!/^[1-9]\d{0,3}$/.test(record.carrierCount)) throw new Error("Enter a valid number of carriers.");
+  ["hazardous", "nonHazardous"].forEach((key) => {
+    if (!Array.isArray(source[key]) || source[key].length > 50) throw new Error("Each material table must contain at most 50 items.");
+    record[key] = source[key].map((item) => {
+      const description = String(item?.description ?? "").trim();
+      const quantity = String(item?.quantity ?? "").trim();
+      if (!description || description.length > 200 || !quantity || quantity.length > 100) throw new Error("Complete the description and quantity of each material.");
+      return { description, quantity };
+    });
+  });
+  if (!record.hazardous.length && !record.nonHazardous.length) throw new Error("Enter at least one material.");
+  if (source.declarationAccepted !== true) throw new Error("Accept the declaration before submitting.");
+  record.declarationAccepted = true;
+  return record;
+}
+
+function submitWasteDisposal_(request) {
+  const record = normalizeWasteDisposal_(request.record);
+  const emailKey = Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, record.email.toLowerCase(), Utilities.Charset.UTF_8
+  )).replace(/[^A-Za-z0-9]/g, "").slice(0, 32);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another disposal form is being submitted. Please retry.");
+  try {
+    if (!wasteDisposalCompanies_().includes(record.company)) throw new Error("Select an enterprise from the current examination records.");
+    const cache = CacheService.getScriptCache();
+    const rateKey = `waste-disposal:${emailKey}`;
+    const count = Number(cache.get(rateKey) || 0);
+    if (count >= 5) throw new Error("The disposal form submission limit was reached for this email. Please try again later.");
+    const sheet = getWasteDisposalSheet_();
+    const year = Utilities.formatDate(new Date(), "Asia/Manila", "yyyy");
+    const propertyKey = `WASTE_DISPOSAL_SEQUENCE_${year}`;
+    const properties = PropertiesService.getScriptProperties();
+    let highest = Number(properties.getProperty(propertyKey) || 0);
+    if (!Number.isSafeInteger(highest) || highest < 0) throw new Error("The disposal reference sequence is invalid.");
+    if (sheet.getLastRow() > 1) {
+      const pattern = new RegExp(`^SWDF-(\\d+)-${year.slice(-2)}$`);
+      sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).getDisplayValues().forEach(([value]) => {
+        const match = pattern.exec(value);
+        if (match) highest = Math.max(highest, Number(match[1]));
+      });
+    }
+    if (highest >= 999999) throw new Error("The yearly disposal reference sequence is exhausted.");
+    properties.setProperty(propertyKey, String(highest + 1));
+    Object.assign(record, {
+      recordId: Utilities.getUuid(), revision: 1,
+      referenceNumber: `SWDF-${String(highest + 1).padStart(4, "0")}-${year.slice(-2)}`,
+      submittedAt: new Date().toISOString(), status: WASTE_DISPOSAL_STATUSES[0],
+      approvedHazardous: false, approvedNonHazardous: false,
+      endorsementOfficial: "", endorsementDate: "", denialReason: "", examinationFindings: "", examiner: ""
+    });
+    sheet.getRange(Math.max(sheet.getLastRow() + 1, 2), 1, 1, WASTE_DISPOSAL_HEADERS.length).setValues([wasteDisposalRow_(record)]);
+    SpreadsheetApp.flush();
+    cache.put(rateKey, String(count + 1), 21600);
+    return { recordId: record.recordId, referenceNumber: record.referenceNumber };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveWasteDisposalReview_(request, user) {
+  const id = String(request.recordId || "");
+  const revision = Number(request.expectedRevision);
+  if (!id || !Number.isInteger(revision)) throw new Error("Refresh the disposal record before saving.");
+  const review = request.review;
+  if (!review || typeof review !== "object" || Array.isArray(review)) throw new Error("Enter a valid disposal review.");
+  const status = String(review.status || "");
+  if (!WASTE_DISPOSAL_STATUSES.includes(status)) throw new Error("Select a valid endorsement status.");
+  const fields = {};
+  ["approvedHazardous", "approvedNonHazardous"].forEach((field) => {
+    if (typeof review[field] !== "boolean") throw new Error("Select valid material approval categories.");
+    fields[field] = review[field];
+  });
+  ["endorsementOfficial", "endorsementDate", "denialReason", "examinationFindings", "examiner"].forEach((field) => {
+    fields[field] = String(review[field] || "").trim();
+    if (fields[field].length > (field === "examinationFindings" || field === "denialReason" ? 2000 : 200)) throw new Error("A review field is too long.");
+  });
+  if (status !== WASTE_DISPOSAL_STATUSES[0] && (!fields.endorsementOfficial || !fields.endorsementDate)) throw new Error("Enter the externally signing official and endorsement date.");
+  if (status === WASTE_DISPOSAL_STATUSES[2] && !fields.denialReason) throw new Error("Enter the reason for denial.");
+  if (status === WASTE_DISPOSAL_STATUSES[0] && (fields.endorsementOfficial || fields.endorsementDate || fields.denialReason)) throw new Error("Clear endorsement details while the decision is pending.");
+  if (status !== WASTE_DISPOSAL_STATUSES[2] && fields.denialReason) throw new Error("A denial reason is only applicable to a denied form.");
+  if (status === WASTE_DISPOSAL_STATUSES[1] && !fields.approvedHazardous && !fields.approvedNonHazardous) throw new Error("Select at least one approved material category.");
+  if (status !== WASTE_DISPOSAL_STATUSES[1] && (fields.approvedHazardous || fields.approvedNonHazardous)) throw new Error("Material categories can only be marked approved when the disposal is approved.");
+  validScrapTraderDate_(fields.endorsementDate, "Endorsement date", false);
+  if (Boolean(fields.examinationFindings) !== Boolean(fields.examiner)) throw new Error("Enter both the examiner and examination findings.");
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another disposal record is being updated. Please retry.");
+  try {
+    const sheet = getWasteDisposalSheet_();
+    const found = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).createTextFinder(id).matchEntireCell(true).findNext() : null;
+    if (!found) throw new Error("The disposal record no longer exists. Refresh and retry.");
+    const row = found.getRow();
+    const record = wasteDisposalRecord_(sheet.getRange(row, 1, 1, WASTE_DISPOSAL_HEADERS.length).getDisplayValues()[0]);
+    if (record.revision !== revision) throw new Error("This disposal record changed in another session. Refresh before saving.");
+    if ((fields.approvedHazardous && !record.hazardous.length) || (fields.approvedNonHazardous && !record.nonHazardous.length)) throw new Error("Only declared material categories can be approved.");
+    Object.assign(record, fields, { status, revision: revision + 1, reviewedBy: user.name, reviewedAt: new Date().toISOString() });
+    sheet.getRange(row, 1, 1, WASTE_DISPOSAL_HEADERS.length).setValues([wasteDisposalRow_(record)]);
+    SpreadsheetApp.flush();
+    return record;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function validStatMonth_(month) {
