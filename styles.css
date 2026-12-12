@@ -76,7 +76,7 @@ button { cursor: pointer; }
 .request-section-copy .eyebrow { margin-bottom: 5px; color: #7185b3; }
 .request-section-copy h2 { margin: 0; color: #263650; font: 700 18px Manrope, sans-serif; letter-spacing: -.035em; }
 .request-section-copy > p:last-child { margin: 6px 0 0; color: #78849a; font-size: 12px; line-height: 1.6; }
-.public-request-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 8px; }
+.public-request-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; }
 .public-client-schedule { margin: 14px 4px 0; padding: 21px 24px; overflow: hidden; border: 1px solid #e6ebf4; border-radius: 11px; background: #fff; box-shadow: 0 8px 26px rgba(27,45,80,.045); }
 .public-client-schedule-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
 .public-client-schedule-heading .eyebrow { margin-bottom: 6px; color: #7185b3; }
