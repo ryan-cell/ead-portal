@@ -28,34 +28,34 @@
         <div class="form-heading"><div class="form-icon">SW</div><div>
           <p class="eyebrow">AUTHORITY OF THE FREEPORT AREA OF BATAAN</p>
           <h1>Scrap and Waste Disposal Form</h1>
-          <p class="intro">Complete the details, submit, then open the filled official form, print it, and sign it by hand. <a href="EAD-FM-014%20Rev.%2003%20Scrap%20and%20Waste%20Disposal%20Form%20(effective%20Nov%2020,%202025).pdf" target="_blank" rel="noopener noreferrer">Blank EAD-FM-014 Rev. 03 form</a>. Submission is not an approval.</p>
+          <p class="intro">Type directly into the blue fields on the official form. Submit, then open the filled PDF, print it, and sign it by hand. <a href="EAD-FM-014%20Rev.%2003%20Scrap%20and%20Waste%20Disposal%20Form%20(effective%20Nov%2020,%202025).pdf" target="_blank" rel="noopener noreferrer">Blank EAD-FM-014 Rev. 03 form</a>. Submission is not an approval.</p>
         </div></div>
         <form id="waste-disposal-form" class="public-examination-form">
-          <h2>Company details</h2>
-          <div class="request-fields">
-            <label class="request-field"><span>Enterprise *</span><select name="company" required disabled><option value="">Loading companies...</option></select></label>
-            <label class="request-field"><span>Reference number</span><input name="referenceNumber" readonly placeholder="Assigned on submission"></label>
-            <label class="request-field"><span>Enterprise contact person *</span><input name="enterpriseContact" maxlength="200" required></label>
-            <label class="request-field"><span>Enterprise contact number *</span><input name="enterprisePhone" maxlength="100" required></label>
-            <label class="request-field"><span>Contact email *</span><input name="email" type="email" maxlength="254" required></label>
-            <label class="request-field"><span>Date of disposal *</span><input name="disposalDate" type="date" required></label>
-            <label class="request-field"><span>Accredited scrap buyer *</span><input name="buyer" maxlength="200" required></label>
-            <label class="request-field"><span>Buyer contact person *</span><input name="buyerContact" maxlength="200" required></label>
-            <label class="request-field"><span>Buyer contact number *</span><input name="buyerPhone" maxlength="100" required></label>
-            <label class="request-field"><span>Number of carriers *</span><input name="carrierCount" type="number" min="1" max="9999" step="1" required></label>
-            <label class="request-field"><span>Plate numbers *</span><input name="plates" maxlength="500" required></label>
-            <label class="request-field"><span>Enterprise authorized official's printed name *</span><input name="officialName" maxlength="200" required></label>
+          <p class="waste-instructions">Fields marked in blue are editable. Select the material type for each item; use the continuation table for additional items. The printed PDF groups items by type. Scroll horizontally on smaller screens.</p>
+          <div class="waste-paper-scroll" role="region" aria-label="Interactive official disposal form" tabindex="0">
+            <div class="waste-paper">
+              <select class="paper-field paper-company" name="company" aria-label="Enterprise" required disabled><option value="">Loading companies...</option></select>
+              <input class="paper-field paper-reference" name="referenceNumber" aria-label="Reference number" readonly placeholder="Assigned on submission">
+              <input class="paper-field paper-enterprise-contact" name="enterpriseContact" aria-label="Enterprise contact person" placeholder="Contact person *" maxlength="200" required>
+              <input class="paper-field paper-enterprise-phone" name="enterprisePhone" aria-label="Enterprise contact number" placeholder="Contact number *" maxlength="100" required>
+              <input class="paper-field paper-date" name="disposalDate" aria-label="Date of disposal" type="date" required>
+              <input class="paper-field paper-buyer" name="buyer" aria-label="Accredited scrap buyer" placeholder="Scrap buyer *" maxlength="200" required>
+              <input class="paper-field paper-carriers" name="carrierCount" aria-label="Number of carriers" type="number" min="1" max="9999" step="1" placeholder="Number *" required>
+              <input class="paper-field paper-buyer-contact" name="buyerContact" aria-label="Buyer contact person" placeholder="Contact person *" maxlength="200" required>
+              <input class="paper-field paper-buyer-phone" name="buyerPhone" aria-label="Buyer contact number" placeholder="Contact number *" maxlength="100" required>
+              <input class="paper-field paper-plates" name="plates" aria-label="Plate numbers" placeholder="Plate numbers *" maxlength="500" required>
+              <span class="paper-mark paper-mark-hazardous" aria-hidden="true"></span>
+              <span class="paper-mark paper-mark-nonhazardous" aria-hidden="true"></span>
+              <div id="waste-paper-rows" class="paper-rows"></div>
+              <input class="paper-field paper-official" name="officialName" aria-label="Enterprise authorized official's name" placeholder="Authorized official's name *" maxlength="200" required>
+            </div>
           </div>
-          <p>Describe items as specifically as possible. Enter at least one item in either table.</p>
-          <section class="waste-materials" data-materials="hazardous">
-            <h2>Hazardous materials</h2>
-            <div class="waste-rows"></div>
-            <button type="button" class="request-secondary-button" data-add-row>Add hazardous item</button>
-          </section>
-          <section class="waste-materials" data-materials="nonHazardous">
-            <h2>Non-hazardous materials</h2>
-            <div class="waste-rows"></div>
-            <button type="button" class="request-secondary-button" data-add-row>Add non-hazardous item</button>
+          <label class="request-field waste-email"><span>Contact email * (for submission; not printed on the form)</span><input name="email" type="email" maxlength="254" required></label>
+          <section class="waste-materials" aria-labelledby="waste-continuation-heading">
+            <h2 id="waste-continuation-heading">Continuation items</h2>
+            <p>When there are more than seven items, the additional items appear in a table on a continuation page.</p>
+            <div id="waste-extra-rows" class="waste-rows"></div>
+            <button type="button" class="request-secondary-button" id="waste-add-extra">Add continuation item</button>
           </section>
           <label class="waste-confirm"><input type="checkbox" name="declaration" required> I declare that the information is true and complete. I will personally sign the printed form.</label>
           <div class="waste-signatures">

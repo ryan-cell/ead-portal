@@ -10,12 +10,18 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="request-examination.css">
     <link rel="stylesheet" href="manual-permit.css">
+    <link rel="stylesheet" href="official-form-editor.css">
     <script src="theme-toggle.js" defer></script>
     <script src="manual-permit-config.js" defer></script>
     <script src="google-sheets-config.js" defer></script>
     <script src="google-sheets-api.js" defer></script>
     <script src="form-uppercase.js" defer></script>
+    <script src="assets/vendor/pdf-lib/pdf-lib.min.js" defer></script>
+    <script src="data/pbi-template.js" defer></script>
+    <script src="data/manual-permit-templates.js" defer></script>
+    <script src="manual-permit-pdf.js" defer></script>
     <script src="manual-permit.js" defer></script>
+    <script src="official-form-editor.js" defer></script>
   </head>
   <body>
     <main class="request-page">
@@ -49,10 +55,28 @@
           <div>
             <p class="eyebrow">AUTHORITY OF THE FREEPORT AREA OF BATAAN</p>
             <h1 id="form-title">Manual Permit Application</h1>
-            <p class="intro">Submit the application details for EAD staff review. Add a commodity item for each description, quantity, and unit of measure. Multiple items are stored in the same permit record as semicolon-separated values. A control number is assigned when staff issues or completes the permit. PBI and PBO are available to Enterprise applicants only.</p>
+            <p class="intro">Choose a permit to open its official form. Permit to Bring-In and Permit to Bring-Out are available to Enterprise applicants only.</p>
           </div>
         </div>
         <div class="form-notice" id="manual-permit-notice"><span aria-hidden="true">i</span> Client applications are queued for EAD staff review and do not receive a permit number until staff process them.</div>
+        <div id="manual-permit-choices" class="manual-permit-choices" aria-label="Choose a manual permit">
+          <button type="button" class="manual-permit-choice-button" data-permit-type="PBI">PERMIT TO BRING-IN <span>PBI</span></button>
+          <button type="button" class="manual-permit-choice-button" data-permit-type="PBO">PERMIT TO BRING-OUT <span>PBO</span></button>
+          <button type="button" class="manual-permit-choice-button" data-permit-type="ENGP">ENTRY GATEPASS <span>ENGP</span></button>
+          <button type="button" class="manual-permit-choice-button" data-permit-type="EXGP">EXIT GATEPASS <span>EXGP</span></button>
+          <button type="button" class="manual-permit-choice-button" data-permit-type="Transfer Notification">TRANSFER NOTIFICATION <span>TN</span></button>
+        </div>
+        <button type="button" id="manual-permit-correction-open" class="button button-primary" hidden>Continue correction</button>
+      </section>
+      <dialog id="manual-permit-preview-modal" class="modal manual-permit-preview-modal" aria-labelledby="manual-permit-preview-title">
+          <div class="modal-heading print-request-controls">
+            <div><p class="eyebrow" id="manual-permit-preview-reference"></p><h2 id="manual-permit-preview-title">Permit form</h2></div>
+            <div class="print-request-buttons">
+              <button class="button button-primary" id="manual-permit-preview-print" type="button">Download filled PDF</button>
+              <button id="manual-permit-preview-close" class="icon-button" type="button" aria-label="Close permit form">×</button>
+            </div>
+          </div>
+          <p id="manual-permit-pdf-status" role="status" aria-live="polite"></p>
         <form id="manual-permit-client-form" class="public-examination-form">
           <div class="request-fields" id="manual-permit-client-fields"></div>
           <section class="manual-permit-documents" aria-labelledby="manual-permit-documents-heading">
@@ -74,7 +98,7 @@
           <button class="submit-request" type="submit">Submit permit application</button>
           <p id="manual-permit-confirmation" class="request-confirmation" role="status" aria-live="polite"></p>
         </form>
-      </section>
+      </dialog>
       <footer class="request-footer">EAD Portal <span>·</span> Manual permit monitoring</footer>
     </main>
   </body>

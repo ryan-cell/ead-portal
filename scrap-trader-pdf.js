@@ -52,40 +52,44 @@ async function createScrapTraderPdf(record) {
   const applicationChecks = record.applicationType === "Renewal"
     ? { renewal: true }
     : { new: true };
-  if (applicationChecks.new) mark(0, 0.263, 0.170);
-  if (applicationChecks.renewal) mark(0, 0.263, 0.198);
+  if (applicationChecks.new) mark(0, 0.224, 0.157);
+  if (applicationChecks.renewal) mark(0, 0.224, 0.179);
 
-  writeRelative(0, record.companyName, 0.105, 0.281, 0.70, 9);
-  writeRelative(0, record.addressStreet, 0.20, 0.360, 0.62, 8);
-  writeRelative(0, record.addressBarangay, 0.20, 0.388, 0.62, 8);
-  writeRelative(0, record.addressCity, 0.20, 0.416, 0.46, 8);
-  writeRelative(0, record.addressProvince, 0.20, 0.444, 0.41, 8);
-  writeRelative(0, record.addressZip, 0.75, 0.444, 0.11, 8);
+  writeRelative(0, record.applicationNumber, 0.77, 0.151, 0.15, 8);
+  writeRelative(0, record.applicationDate, 0.77, 0.165, 0.15, 8);
+  writeRelative(0, record.applicationFee, 0.80, 0.178, 0.12, 8);
+  writeRelative(0, record.applicationOrNumber, 0.76, 0.191, 0.16, 8);
+  writeRelative(0, record.companyName, 0.085, 0.280, 0.80, 9);
+  writeRelative(0, record.addressStreet, 0.17, 0.323, 0.56, 8);
+  writeRelative(0, record.addressBarangay, 0.17, 0.343, 0.56, 8);
+  writeRelative(0, record.addressCity, 0.17, 0.363, 0.56, 8);
+  writeRelative(0, record.addressProvince, 0.17, 0.386, 0.38, 8);
+  writeRelative(0, record.addressZip, 0.67, 0.386, 0.07, 8);
 
   const ownershipPositions = {
-    Corporation: 0.356,
-    Partnership: 0.383,
-    "Sole Proprietorship": 0.410,
-    Cooperative: 0.437
+    Corporation: 0.329,
+    Partnership: 0.350,
+    "Sole Proprietorship": 0.371,
+    Cooperative: 0.392
   };
-  if (ownershipPositions[record.ownershipType]) mark(0, 0.825, ownershipPositions[record.ownershipType]);
+  if (ownershipPositions[record.ownershipType]) mark(0, 0.789, ownershipPositions[record.ownershipType]);
 
-  writeRelative(0, record.telephone || "N/A", 0.20, 0.475, 0.33, 8);
-  writeRelative(0, record.cellphone, 0.55, 0.475, 0.42, 8);
-  writeRelative(0, record.companyEmail, 0.20, 0.506, 0.77, 8);
+  writeRelative(0, record.telephone || "N/A", 0.17, 0.430, 0.31, 8);
+  writeRelative(0, record.cellphone, 0.62, 0.430, 0.28, 8);
+  writeRelative(0, record.companyEmail, 0.17, 0.455, 0.70, 8);
 
   const materialPositions = {
-    Aluminum: [0.103, 0.558], "Iron/Steel": [0.322, 0.558], Rubber: [0.542, 0.558],
-    Ceramic: [0.103, 0.586], Lead: [0.322, 0.586], Textile: [0.542, 0.586],
-    Chemical: [0.103, 0.614], Leather: [0.322, 0.614], Wood: [0.542, 0.614],
-    Copper: [0.103, 0.642], Metal: [0.322, 0.642], Zinc: [0.542, 0.642],
-    Glass: [0.103, 0.670], Paper: [0.322, 0.670], Others: [0.542, 0.670]
+    Aluminum: [0.092, 0.504], "Iron/Steel": [0.244, 0.504], Rubber: [0.344, 0.504],
+    Ceramic: [0.092, 0.525], Lead: [0.244, 0.525], Textile: [0.344, 0.525],
+    Chemical: [0.092, 0.546], Leather: [0.244, 0.546], Wood: [0.344, 0.546],
+    Copper: [0.092, 0.567], Metal: [0.244, 0.567], Zinc: [0.344, 0.567],
+    Glass: [0.092, 0.588], Paper: [0.244, 0.588], Others: [0.344, 0.588]
   };
   (Array.isArray(record.scrapMaterials) ? record.scrapMaterials : []).forEach((material) => {
     const position = materialPositions[material];
     if (position) mark(0, position[0], position[1]);
   });
-  if (record.scrapMaterials?.includes("Others")) writeRelative(0, record.scrapMaterialsOther, 0.61, 0.674, 0.16, 7);
+  if (record.scrapMaterials?.includes("Others")) writeRelative(0, record.scrapMaterialsOther, 0.395, 0.588, 0.13, 7);
 
   const intendedUses = String(record.materialsAndUses || "").replace(/\s+/g, " ").trim();
   const useWords = intendedUses.split(" ");
@@ -96,24 +100,37 @@ async function createScrapTraderPdf(record) {
     if (textWidth(next, 8) > pageWidth * 0.34 && useLine < useLines.length - 1) useLine += 1;
     useLines[useLine] = useLines[useLine] ? `${useLines[useLine]} ${word}` : word;
   });
-  useLines.forEach((line, index) => writeRelative(0, line, 0.56, 0.558 + index * 0.025, 0.42, 8));
+  useLines.forEach((line, index) => writeRelative(0, line, 0.55, 0.514 + index * 0.0205, 0.35, 8));
 
-  writeRelative(0, record.signatoryName, 0.17, 0.735, 0.58, 8);
-  writeRelative(0, record.signatoryDesignation, 0.80, 0.704, 0.17, 8);
-  writeRelative(0, record.signatoryEmail || "N/A", 0.19, 0.792, 0.58, 8);
-  writeRelative(0, record.idPresented, 0.80, 0.746, 0.17, 8);
-  writeRelative(0, record.idNumber, 0.80, 0.774, 0.17, 8);
+  const signatoryFullName = [record.signatoryFirstName, record.signatoryMiddleName, record.signatoryName]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join(" ");
+  writeRelative(0, record.signatoryName, 0.145, 0.644, 0.49, 8);
+  writeRelative(0, record.signatoryFirstName, 0.145, 0.665, 0.49, 8);
+  writeRelative(0, record.signatoryMiddleName, 0.145, 0.686, 0.49, 8);
+  writeRelative(0, record.signatoryDesignation, 0.71, 0.654, 0.19, 8);
+  writeRelative(0, record.signatoryEmail || "N/A", 0.17, 0.712, 0.47, 8);
+  writeRelative(0, record.idPresented, 0.75, 0.683, 0.16, 8);
+  writeRelative(0, record.idNumber, 0.72, 0.704, 0.18, 8);
   const idDates = [record.idIssueDate, record.idExpiryDate].filter(Boolean).join(" / ") || "N/A";
-  writeRelative(0, idDates, 0.79, 0.803, 0.18, 7);
+  writeRelative(0, idDates, 0.77, 0.724, 0.14, 6.5);
 
-  writeRelative(1, record.signatureTypedName || record.signatoryName, 0.25, 0.104, 0.38, 9);
-  writeRelative(1, record.applicationDate, 0.75, 0.104, 0.16, 9);
+  writeRelative(1, record.signatureTypedName || signatoryFullName || record.signatoryName || "", 0.12, 0.096, 0.38, 9);
+  writeRelative(1, record.applicationDate, 0.63, 0.096, 0.22, 9);
 
-  if (record.processorName) {
-    writeRelative(1, record.processorName, 0.18, 0.215, 0.36, 8);
-    writeRelative(1, record.processorIdPresented, 0.69, 0.211, 0.27, 8);
-    writeRelative(1, record.processorIdNumber, 0.68, 0.229, 0.17, 8);
+  if (record.processorFirstName || record.processorMiddleInitial) {
+    writeRelative(1, record.processorName, 0.10, 0.203, 0.19, 8);
+    writeRelative(1, record.processorFirstName, 0.31, 0.203, 0.18, 8);
+    writeRelative(1, record.processorMiddleInitial, 0.52, 0.203, 0.05, 8);
+  } else {
+    writeRelative(1, record.processorName, 0.10, 0.203, 0.47, 8);
   }
+  writeRelative(1, record.processorIdPresented, 0.62, 0.203, 0.27, 8);
+  writeRelative(1, record.processorIdNumber, 0.60, 0.226, 0.14, 7);
+  const processorIdDates = [record.processorIdIssueDate, record.processorIdExpiryDate].filter(Boolean).join(" / ");
+  writeRelative(1, processorIdDates, 0.72, 0.226, 0.17, 6);
+  if (record.authorizationLetterAttached) mark(1, 0.08, 0.244);
 
   const submittedRequirements = new Set(
     (Array.isArray(record.requirements) ? record.requirements : [])

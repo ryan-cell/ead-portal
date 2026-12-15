@@ -3,7 +3,7 @@ const PORTAL_CONFIG = {
   examinationSheetId: 740496544,
   weighbridgeSpreadsheetId: "1GZi8fdw-U_tcJkQm6wTHpPuu6aL5eVjbLGysm6sDZ4Q",
   weighbridgeSheetId: 470700951,
-  examinationColumns: 34,
+  examinationColumns: 37,
   weighbridgeColumns: 20,
   sessionSeconds: 21600,
   passwordIterations: 10000
@@ -92,10 +92,15 @@ const SCRAP_TRADER_FIELD_NAMES = [
   "processorIdPresented", "processorIdNumber", "authorizationLetterAttached", "applicationFee", "applicationOrNumber",
   "accreditationFee", "accreditationOrNumber"
 ];
-const SCRAP_TRADER_HEADERS = [
+const SCRAP_TRADER_ADDITIONAL_FIELD_NAMES = [
+  "signatoryFirstName", "signatoryMiddleName", "processorFirstName", "processorMiddleInitial",
+  "processorIdIssueDate", "processorIdExpiryDate"
+];
+const SCRAP_TRADER_BASE_HEADERS = [
   "Record ID", "Revision", "Application Number", "Date Filed", "Application Type", "Application Status", "Submitted At",
   ...SCRAP_TRADER_FIELD_NAMES, "Requirements JSON", "Workflow JSON", "Requirements Summary", "Declaration Accepted", "Staff Remarks"
 ];
+const SCRAP_TRADER_HEADERS = [...SCRAP_TRADER_BASE_HEADERS, ...SCRAP_TRADER_ADDITIONAL_FIELD_NAMES];
 const SCRAP_TRADER_OWNERSHIP_TYPES = ["Corporation", "Partnership", "Sole Proprietorship", "Cooperative"];
 const SCRAP_TRADER_APPLICATION_TYPES = ["New", "Renewal"];
 const SCRAP_TRADER_MATERIALS = ["Aluminum", "Iron/Steel", "Rubber", "Ceramic", "Lead", "Textile", "Chemical", "Leather", "Wood", "Copper", "Metal", "Zinc", "Glass", "Paper", "Others"];
@@ -448,11 +453,24 @@ function readRecords_(type) {
 }
 
 function getScrapTraderSheet_() {
-  return ensureTab_(
-    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
-    PORTAL_TABS.scrapTraderAccreditation,
-    SCRAP_TRADER_HEADERS
-  );
+  const spreadsheet = SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId);
+  const sheet = spreadsheet.getSheetByName(PORTAL_TABS.scrapTraderAccreditation);
+  if (!sheet || sheet.getLastRow() === 0) {
+    return ensureTab_(spreadsheet, PORTAL_TABS.scrapTraderAccreditation, SCRAP_TRADER_HEADERS);
+  }
+  const actualHeaders = sheet.getRange(1, 1, 1, SCRAP_TRADER_BASE_HEADERS.length).getDisplayValues()[0];
+  if (SCRAP_TRADER_BASE_HEADERS.some((header, index) => actualHeaders[index] !== header)) {
+    throw new Error(`The "${PORTAL_TABS.scrapTraderAccreditation}" tab already exists with an unexpected header row.`);
+  }
+  SCRAP_TRADER_ADDITIONAL_FIELD_NAMES.forEach((field, index) => {
+    const column = SCRAP_TRADER_BASE_HEADERS.length + index + 1;
+    const actualHeader = sheet.getLastColumn() >= column ? sheet.getRange(1, column).getDisplayValue() : "";
+    if (actualHeader && actualHeader !== field) {
+      throw new Error(`The "${PORTAL_TABS.scrapTraderAccreditation}" tab has an unexpected "${field}" column.`);
+    }
+    if (!actualHeader) sheet.getRange(1, column).setValue(field);
+  });
+  return sheet;
 }
 
 function scrapTraderRecordFromRow_(row) {
@@ -466,6 +484,9 @@ function scrapTraderRecordFromRow_(row) {
     applicationStatus: row[5] || "",
     submittedAt: row[6] || ""
   };
+  SCRAP_TRADER_ADDITIONAL_FIELD_NAMES.forEach((field, index) => {
+    record[field] = row[SCRAP_TRADER_BASE_HEADERS.length + index] || "";
+  });
   SCRAP_TRADER_FIELD_NAMES.forEach((field, index) => {
     record[field] = row[index + 7] || "";
   });
@@ -542,11 +563,16 @@ function normalizeScrapTraderApplication_(source, isPublic) {
     record[field] = String(value ?? "").trim();
     if (record[field].length > 2000) throw new Error("An application field exceeds the maximum length.");
   });
+  SCRAP_TRADER_ADDITIONAL_FIELD_NAMES.forEach((field) => {
+    record[field] = String(source[field] ?? "").trim();
+    if (record[field].length > 2000) throw new Error("An application field exceeds the maximum length.");
+  });
   if (!SCRAP_TRADER_APPLICATION_TYPES.includes(record.applicationType) ||
       !SCRAP_TRADER_OWNERSHIP_TYPES.includes(record.ownershipType) ||
       !record.companyName || !record.addressStreet || !record.addressBarangay || !record.addressCity ||
       !record.addressProvince || !record.addressZip || !record.cellphone || !record.companyEmail ||
-      !record.materialsAndUses || !record.signatoryName || !record.signatureTypedName || !record.signatoryDesignation ||
+      !record.materialsAndUses || !record.signatoryName || (isPublic && !record.signatoryFirstName) ||
+      !record.signatureTypedName || !record.signatoryDesignation ||
       !record.idPresented || !record.idNumber || !record.scrapMaterials.length ||
       record.scrapMaterials.some((material) => !SCRAP_TRADER_MATERIALS.includes(material)) ||
       (record.scrapMaterials.includes("Others") && !record.scrapMaterialsOther)) {
@@ -563,6 +589,8 @@ function normalizeScrapTraderApplication_(source, isPublic) {
   });
   record.idIssueDate = validScrapTraderDate_(record.idIssueDate, "ID issue date", false);
   record.idExpiryDate = validScrapTraderDate_(record.idExpiryDate, "ID expiry date", false);
+  record.processorIdIssueDate = validScrapTraderDate_(record.processorIdIssueDate, "Processor ID issue date", false);
+  record.processorIdExpiryDate = validScrapTraderDate_(record.processorIdExpiryDate, "Processor ID expiry date", false);
   record.environmentalClearanceDate = validScrapTraderDate_(record.environmentalClearanceDate, "Environmental clearance date", false);
   record.applicationDate = isPublic
     ? Utilities.formatDate(new Date(), "Asia/Manila", "yyyy-MM-dd")
@@ -636,7 +664,8 @@ function scrapTraderApplicationRow_(record) {
     record.applicationType, record.applicationStatus, record.submittedAt,
     ...SCRAP_TRADER_FIELD_NAMES.map((field) => field === "scrapMaterials" ? JSON.stringify(record[field]) : String(record[field] ?? "")),
     JSON.stringify(record.requirements), JSON.stringify(record.workflow), record.requirementsSummary,
-    String(record.declarationAccepted).toUpperCase(), record.staffRemarks
+    String(record.declarationAccepted).toUpperCase(), record.staffRemarks,
+    ...SCRAP_TRADER_ADDITIONAL_FIELD_NAMES.map((field) => String(record[field] ?? ""))
   ];
   return values.map((value) => safeSheetText_(value));
 }
@@ -700,6 +729,8 @@ function getPortalData_(user) {
 
 function submitScrapTraderApplication_(request) {
   const record = normalizeScrapTraderApplication_(request.record, true);
+  const uploads = validateScrapTraderUploads_(request.uploads, record);
+  const folder = getScrapTraderAttachmentFolder_();
   const emailKey = Utilities.base64Encode(Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256,
     record.companyEmail.toLowerCase(),
@@ -716,14 +747,78 @@ function submitScrapTraderApplication_(request) {
     record.recordId = Utilities.getUuid();
     record.revision = 1;
     record.applicationNumber = nextScrapTraderApplicationNumber_(sheet);
-    const row = Math.max(sheet.getLastRow() + 1, 2);
-    sheet.getRange(row, 1, 1, SCRAP_TRADER_HEADERS.length).setValues([scrapTraderApplicationRow_(record)]);
-    SpreadsheetApp.flush();
+    const files = [];
+    let writeAttempted = false;
+    try {
+      uploads.forEach((upload, index) => {
+        const extension = upload.type === "image/png" ? "png" : upload.type === "image/jpeg" ? "jpg" : "pdf";
+        const file = folder.createFile(Utilities.newBlob(upload.bytes, upload.type, `${record.recordId}-${index + 1}.${extension}`));
+        files.push(file);
+        const requirement = record.requirements.find((item) => item.id === upload.requirementId);
+        if (!requirement.attachmentIds) requirement.attachmentIds = [];
+        requirement.attachmentIds.push(file.getId());
+        requirement.status = "Submitted";
+        requirement.dateSubmitted = record.applicationDate;
+      });
+      const applicable = record.requirements.filter((item) => item.status !== "Not Applicable");
+      const submitted = applicable.filter((item) => item.status === "Submitted").length;
+      record.requirementsSummary = `${submitted} of ${applicable.length} submitted`;
+      record.applicationStatus = submitted === applicable.length ? "FOR REVIEW" : "PENDING REQUIREMENTS";
+      const row = Math.max(sheet.getLastRow() + 1, 2);
+      writeAttempted = true;
+      sheet.getRange(row, 1, 1, SCRAP_TRADER_HEADERS.length).setValues([scrapTraderApplicationRow_(record)]);
+      SpreadsheetApp.flush();
+    } catch (error) {
+      if (writeAttempted) throw new Error(`The application may have been saved as ${record.applicationNumber}, but confirmation failed. Contact EAD before resubmitting. ${error.message}`);
+      const cleanupErrors = [];
+      files.forEach((file) => {
+        try { file.setTrashed(true); } catch (cleanupError) { cleanupErrors.push(file.getId()); }
+      });
+      if (cleanupErrors.length) throw new Error(`${error.message} Document cleanup failed for file IDs: ${cleanupErrors.join(", ")}.`);
+      throw error;
+    }
     cache.put(rateKey, String(requestCount + 1), 21600);
   } finally {
     lock.releaseLock();
   }
   return record;
+}
+
+function getScrapTraderAttachmentFolder_() {
+  const folderId = PropertiesService.getScriptProperties().getProperty("SCRAP_TRADER_ATTACHMENT_FOLDER_ID");
+  if (!folderId) throw new Error("Scrap trader document storage is not configured. Contact the administrator.");
+  return DriveApp.getFolderById(folderId);
+}
+
+function authorizeScrapTraderAttachments() {
+  Logger.log(`Scrap trader attachment folder: ${getScrapTraderAttachmentFolder_().getName()}`);
+}
+
+function validateScrapTraderUploads_(uploads, record) {
+  if (!Array.isArray(uploads) || !uploads.length || uploads.length > 30) throw new Error("Select between 1 and 30 requirement files.");
+  const general = SCRAP_TRADER_REQUIREMENTS.slice(0, 8).filter((item) => scrapTraderRequirementApplicable_(item, record));
+  const allowed = new Set(general.map((item) => item.id));
+  let total = 0;
+  const validated = uploads.map((upload) => {
+    if (!upload || !allowed.has(upload.requirementId) || !["image/jpeg", "image/png", "application/pdf"].includes(upload.type) ||
+        typeof upload.data !== "string" || upload.data.length > 11184812 ||
+        !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(upload.data)) {
+      throw new Error("Requirement files must be valid JPEG, PNG, or PDF files for applicable general requirements.");
+    }
+    const bytes = Utilities.base64Decode(upload.data);
+    total += bytes.length;
+    if (!bytes.length || total > 8 * 1024 * 1024) throw new Error("Requirement files must be 8 MB or less combined.");
+    const prefix = bytes.slice(0, 8).map((value) => value & 255);
+    const valid = upload.type === "image/jpeg" ? prefix[0] === 255 && prefix[1] === 216 && prefix[2] === 255
+      : upload.type === "image/png" ? [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => prefix[index] === value)
+      : [37, 80, 68, 70, 45].every((value, index) => prefix[index] === value);
+    if (!valid) throw new Error("A requirement file does not match its file type.");
+    return { requirementId: upload.requirementId, type: upload.type, bytes };
+  });
+  if (general.some((item) => !validated.some((upload) => upload.requirementId === item.id))) {
+    throw new Error("Upload a photo or scanned copy of every applicable general requirement.");
+  }
+  return validated;
 }
 
 function saveScrapTraderApplication_(request) {
@@ -743,6 +838,10 @@ function saveScrapTraderApplication_(request) {
       }
     }
     const record = normalizeScrapTraderApplication_(request.record, false);
+    record.requirements.forEach((item) => {
+      const previous = existing?.requirements.find((candidate) => candidate.id === item.id);
+      if (previous?.attachmentIds) item.attachmentIds = previous.attachmentIds;
+    });
     record.recordId = existing ? existing.recordId : Utilities.getUuid();
     record.revision = existing ? existing.revision + 1 : 1;
     record.applicationNumber = existing?.applicationNumber || nextScrapTraderApplicationNumber_(sheet);
@@ -2539,16 +2638,29 @@ function submitPublicRequest_(request) {
   if (!["Yes", "No"].includes(fields[7]) || !["Yes", "No"].includes(fields[10])) {
     throw new Error("Choose Yes or No for co-load shipment and partial transaction.");
   }
-  const truckFields = fields.slice(14, 19);
-  if (truckFields.some((value) => value && value !== "1") || truckFields.filter(Boolean).length !== 1) {
-    throw new Error("Choose one valid type of truck.");
+  const truckFields = fields.slice(14, 18);
+  if (truckFields.some((value) => value && (!/^\d+$/.test(value) || Number(value) > 100000))) {
+    throw new Error("Enter valid truck counts for LCL, 20-foot, 40-foot, and 45-foot.");
   }
   const requiresPort = permits.some(({ shipmentType }) => ["IMPORT", "EXPORT"].includes(shipmentType));
   if (requiresPort && !fields[12]) throw new Error("Select a port of loading for import or export.");
   if (requiresPort && fields[12].toUpperCase() === "SUBIC" && !fields[13]) throw new Error("Enter the transhipment number for Subic.");
   if (fields[18] === "1" && !fields[19]) throw new Error("Enter the vessel name.");
+  if (!truckFields.some((value) => Number(value) > 0) && fields[18] !== "1") {
+    throw new Error("Enter at least one truck count or a vessel name.");
+  }
+  if (fields[18] !== "" && fields[18] !== "1") throw new Error("Enter a valid vessel selection.");
   if (!/^[0-9]+$/.test(fields[20])) throw new Error("Enter a whole number of trucks.");
+  if (Number(fields[20]) !== truckFields.reduce((sum, value) => sum + Number(value || 0), 0)) {
+    throw new Error("The total number of trucks must match the truck counts.");
+  }
   if (!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(fields[22])) throw new Error("Enter a valid request time.");
+  if (!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(fields[34])) throw new Error("Enter a valid time of arrival/departure.");
+  if (!/^[1-9]\d*$/.test(fields[35]) || Number(fields[35]) > 100000) throw new Error("Enter a valid number of documents.");
+  const examinationDate = /^\d{4}-\d{2}-\d{2}$/.test(fields[36]) ? new Date(`${fields[36]}T00:00:00Z`) : null;
+  if (!examinationDate || Number.isNaN(examinationDate.getTime()) || examinationDate.toISOString().slice(0, 10) !== fields[36]) {
+    throw new Error("Enter a valid examination date.");
+  }
   if (!requiresPort) fields[12] = "";
   if (!requiresPort || fields[12].toUpperCase() !== "SUBIC") fields[13] = "";
   if (fields[18] !== "1") fields[19] = "";
@@ -2570,6 +2682,13 @@ function submitPublicRequest_(request) {
   try {
     const examinationSheet = getDataSheet_("examination");
     const idColumn = ensureRecordIdColumn_(examinationSheet, PORTAL_CONFIG.examinationColumns);
+    const detailHeaders = ["Time of Arrival/Departure", "Number of Documents", "Date of Examination"];
+    for (let offset = 0; offset < detailHeaders.length; offset++) {
+      const column = PORTAL_CONFIG.examinationColumns - detailHeaders.length + offset + 1;
+      if (examinationSheet.getRange(1, column).getDisplayValue() === "") {
+        examinationSheet.getRange(1, column).setValue(detailHeaders[offset]);
+      }
+    }
     controlNumber = nextExaminationControlNumber_(examinationSheet);
     fields[2] = controlNumber;
     fields[23] = "";
@@ -2643,7 +2762,7 @@ function submitPublicRequest_(request) {
     emailSent = false;
     Logger.log(`Request ${controlNumber} was saved, but its confirmation email to ${email} could not be sent: ${error.message}`);
   }
-  return { submitted: true, controlNumber, emailSent, requestVersion: 6, permitCount: permits.length };
+  return { submitted: true, controlNumber, emailSent, requestVersion: 7, permitCount: permits.length };
 }
 
 function nextExaminationControlNumber_(sheet) {

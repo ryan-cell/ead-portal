@@ -1,0 +1,37 @@
+.official-paper-scroll { grid-column: 1 / -1; max-width: 100%; overflow-x: auto; border: 1px solid #dfe5ef; background: #e9edf3; }
+.official-paper { position: relative; width: 924px; height: 1307px; margin: auto; background-color: white; background-repeat: no-repeat; background-size: 924px 100%; color-scheme: light; }
+.official-paper.scrap-paper { height: 1196px; background-image: url("data/scrap-trader-exact-1.png"); }
+.official-paper.scrap-paper-page-two { height: 1196px; background-image: url("data/scrap-trader-exact-2.png"); }
+.official-paper.examination-paper { height: 734px; background-image: url("data/examination-form-1.png"); }
+.official-paper-field { position: absolute !important; min-width: 0; margin: 0; padding: 0; }
+.official-paper-field[hidden] { display: none !important; }
+.official-paper-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.official-paper-field input:not([type="checkbox"]), .official-paper-field select, .official-paper-field textarea {
+  display: block; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 2px 4px; border: 1px solid #8cb4ed; border-radius: 2px;
+  background: rgba(235,246,255,.94); color: #17243b; font: 12px Arial, sans-serif;
+}
+.official-paper-compact-date input { padding: 2px; font-size: 10px !important; }
+.official-paper-field textarea { resize: none; }
+.official-paper-field input:focus, .official-paper-field select:focus, .official-paper-field textarea:focus { outline: 2px solid #356bd6; outline-offset: -2px; }
+.official-paper-check { position: absolute !important; width: 15px; height: 15px; margin: 0; padding: 0; }
+.official-paper-check input { display: block; width: 14px; height: 14px; margin: 0; accent-color: #356bd6; }
+.official-paper-page-two-check { width: 12px; height: 12px; }
+.official-paper-page-two-check input { width: 11px; height: 11px; }
+.official-paper-page-two-check[hidden] { display: none !important; }
+.scrap-authorization-check input { width: 21px; height: 15px; }
+.scrap-paper-choice input { appearance: none; position: relative; border: 1px solid #111; border-radius: 0; background: #fff; cursor: pointer; }
+.scrap-paper-choice input:checked::after { content: ""; position: absolute; left: 3px; top: 0; width: 5px; height: 9px; border: solid #111; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.scrap-paper-choice input:focus-visible { outline: 2px solid #356bd6; outline-offset: 2px; }
+.official-paper-check span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+.official-paper-help { grid-column: 1 / -1; color: #536078; line-height: 1.5; }
+.is-hidden { display: none !important; }
+.modal-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(15,27,48,.42); }
+.modal { width: min(100%, 440px); padding: 23px; border: 1px solid #edf0f5; border-radius: 11px; background: #fff; box-shadow: 0 24px 80px rgba(18,30,52,.22); }
+.modal-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.modal-heading h2 { margin: 0; color: #17243b; font: 700 18px/1.3 Manrope, sans-serif; }
+.modal-heading .eyebrow { margin: 0 0 5px; }
+.print-request-controls { align-items: center; }
+.print-request-buttons { display: flex; align-items: center; gap: 9px; }
+.button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid #dfe5ef; border-radius: 7px; background: #fff; color: #365fce; cursor: pointer; font: 600 12px "DM Sans", "Segoe UI", sans-serif; text-decoration: none; }
+.button-primary { border-color: #4774e8; background: #4774e8; color: #fff; }
+.icon-button { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #dfe5ef; border-radius: 7px; background: #fff; color: #536078; cursor: pointer; font-size: 20px; }

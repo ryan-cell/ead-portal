@@ -1,3 +1,13 @@
+const examinationServiceAreaByLocation = new Map([
+  ["FAB ANNEX BUILDING - IMPEX", "DEA - IMPEX"],
+  ["FAB ANNEX BUILDING - LOCAL/TRANSFER", "DEA - LOCAL/TRANSFER"],
+  ["COMPANY PREMISES - FEA", "FAB EXPANSION AREA"],
+  ["COMPANY PREMISES - PHASE 1", "PHASE 1"],
+  ["COMPANY PREMISES - PHASE 2", "PHASE 2/3/4"],
+  ["COMPANY PREMISES - PHASE 3", "PHASE 2/3/4"],
+  ["COMPANY PREMISES - PHASE 4", "PHASE 2/3/4"]
+]);
+
 window.EAD_EXAMINATION_FORM = {
   shipmentTypes: ["EXPORT", "FARM-IN", "FARM-OUT", "IMPORT", "INTRA ZONESALE/TRANSFER", "SCRAP/WASTE DISPOSAL"],
   ports: ["NAIA", "MICP", "CLARK", "MARIVELES", "SUBIC", "POM", "LIMAY", "Other"],
@@ -45,6 +55,49 @@ window.EAD_EXAMINATION_FORM = {
       return null;
     }
     return `${String(hour).padStart(2, "0")}:${match[2]}${match[3] === undefined ? "" : `:${match[3]}`}`;
+  },
+  getScheduledExaminers(schedules, request) {
+    const area = examinationServiceAreaByLocation.get(String(request.serviceLocation || "").trim().toUpperCase());
+    const requestTime = this.parseTime(request.time);
+    if (!area || !requestTime || !/^\d{4}-\d{2}-\d{2}$/.test(String(request.date || "")) || !Array.isArray(schedules)) {
+      return [];
+    }
+
+    const toMinutes = (time) => {
+      const parsed = this.parseTime(time);
+      if (!parsed) return null;
+      const [hour, minute] = parsed.split(":").map(Number);
+      return hour * 60 + minute;
+    };
+    const requestMinutes = toMinutes(requestTime);
+    const names = schedules
+      .filter((record) =>
+        record &&
+        record.shiftDate === request.date &&
+        ["Scheduled", "Reliever"].includes(record.dutyStatus) &&
+        Array.isArray(record.assignedAreas) &&
+        record.assignedAreas.includes(area)
+      )
+      .filter((record) => {
+        const shift = /^(\d{1,2}:\d{2}\s*[AP]M)\s*-\s*(\d{1,2}:\d{2}\s*[AP]M)(?:\s*\([^)]*\))?$/i
+          .exec(String(record.shiftSchedule || "").trim());
+        if (!shift) return false;
+        const start = toMinutes(shift[1]);
+        const end = toMinutes(shift[2]);
+        if (start === null || end === null || start === end) return false;
+        return start < end
+          ? requestMinutes >= start && requestMinutes < end
+          : requestMinutes >= start || requestMinutes < end;
+      })
+      .map((record) => String(record.employeeName || "").trim())
+      .filter(Boolean);
+    return [...new Set(names)].sort((left, right) => left.localeCompare(right));
+  },
+  getAssignedExaminers(attendedBy, schedules, request) {
+    const attendees = Array.isArray(attendedBy)
+      ? [...new Set(attendedBy.map((name) => String(name || "").trim()).filter(Boolean))]
+      : [];
+    return attendees.length ? attendees : this.getScheduledExaminers(schedules, request);
   },
   formatTime(value) {
     const time = this.parseTime(value);

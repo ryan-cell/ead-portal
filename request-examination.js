@@ -3,7 +3,7 @@ const requestRows = window.EAD_FAB_EXAMINATION.rows;
 const requestFieldContainer = document.querySelector("#request-fields");
 const requestForm = document.querySelector("#public-examination-form");
 const requestConfirmation = document.querySelector("#request-confirmation");
-const { shipmentTypes, ports, serviceLocations, truckTypes } = window.EAD_EXAMINATION_FORM;
+const { shipmentTypes, ports, serviceLocations } = window.EAD_EXAMINATION_FORM;
 const internalOnlyFieldNames = new Set([
   "time attended",
   "time finished",
@@ -50,6 +50,16 @@ function renderRequestForm() {
     '<input name="clientEmail" type="email" autocomplete="email" required>',
     true
   );
+  const arrivalField = createField(
+    "Time of arrival/departure",
+    '<input name="arrivalDepartureTime" type="text" placeholder="e.g. 1:30 PM" autocomplete="off" required>',
+    true
+  );
+  const documentCountField = createField(
+    "Number of documents",
+    '<input name="documentCount" type="number" min="1" step="1" inputmode="numeric" required>',
+    true
+  );
   const fieldOrder = window.EAD_EXAMINATION_FORM.fieldOrder(requestHeaders);
   const recordFields = fieldOrder.map((index) => {
     const label = requestHeaders[index];
@@ -84,14 +94,13 @@ function renderRequestForm() {
     } else if (index === 13) {
       return `<label class="request-field" id="transhipment-field" hidden><span>Transhipment number<span class="required-marker" aria-hidden="true">*</span></span><input name="${fieldName}" type="text" autocomplete="off"></label>`;
     } else if (index === 14) {
-      return createField("Type of truck", createSelect("truckType", "Select type", truckTypes, true), true);
+      return `<div class="request-field truck-count-field"><span>Number of trucks<span class="required-marker" aria-hidden="true">*</span></span><div class="truck-count-grid"><label><span>LCL</span><input name="lclCount" type="number" min="0" max="100000" step="1" value="0" inputmode="numeric"></label><label><span>20 footer</span><input name="20FootCount" type="number" min="0" max="100000" step="1" value="0" inputmode="numeric"></label><label><span>40 footer</span><input name="40FootCount" type="number" min="0" max="100000" step="1" value="0" inputmode="numeric"></label><label><span>45 footer</span><input name="45FootCount" type="number" min="0" max="100000" step="1" value="0" inputmode="numeric"></label></div></div>`;
     } else if (index === 19) {
-      return `<label class="request-field" id="vessel-name-field" hidden><span>Vessel name<span class="required-marker" aria-hidden="true">*</span></span><input name="${fieldName}" type="text" autocomplete="off"></label>`;
+      return createField("Vessel name (if applicable)", `<input name="${fieldName}" type="text" autocomplete="off">`);
     } else if (index === 20) {
-      control = `<input name="${fieldName}" type="text" inputmode="numeric" pattern="[0-9]+" title="Enter a whole number of trucks" autocomplete="off" required>`;
-      required = true;
+      return `<input name="${fieldName}" type="hidden">`;
     } else if (index === 21) {
-      return `${createField("Service required at", createSelect(fieldName, "Select service location", serviceLocations, true), true)}<label class="request-field" id="other-service-field" hidden><span>Other service location<span class="required-marker" aria-hidden="true">*</span></span><input name="otherService" type="text" autocomplete="off"></label>`;
+      return `${createField("Service required at", createSelect(fieldName, "Select service location", serviceLocations, true), true)}<label class="request-field" id="other-service-field" hidden><span>Other service location<span class="required-marker" aria-hidden="true">*</span></span><input name="otherService" type="text" autocomplete="off"></label>${createField("Date", '<input name="examinationDate" type="date" required autocomplete="off">', true)}`;
     } else if (index === 22) {
       control = `<input name="${fieldName}" type="text" placeholder="e.g. 1:30 PM" autocomplete="off" required>`;
       required = true;
@@ -104,9 +113,10 @@ function renderRequestForm() {
     return `${createField(fieldLabel, control, required)}${note}`;
   }).join("");
 
-  requestFieldContainer.innerHTML = `${emailField}${recordFields}`;
+  requestFieldContainer.innerHTML = `${emailField}${arrivalField}${documentCountField}${recordFields}`;
   addPermitNumber();
   updateFiledDateTime();
+  updateTruckCounts();
   updateConditionalFields();
 }
 
@@ -148,6 +158,21 @@ function updateFiledDateTime() {
   requestForm.elements.namedItem("column1").value = window.EAD_EXAMINATION_FORM.formatTime(filed.time);
 }
 
+function updateTruckCounts() {
+  const names = ["lclCount", "20FootCount", "40FootCount", "45FootCount"];
+  const total = names.reduce((sum, name) => {
+    const value = Number(requestForm.elements.namedItem(name)?.value || 0);
+    return sum + (Number.isInteger(value) && value > 0 ? value : 0);
+  }, 0);
+  const vesselName = requestForm.elements.namedItem("column19")?.value.trim();
+  const totalField = requestForm.elements.namedItem("column20");
+  if (totalField) totalField.value = total ? String(total) : "";
+  names.forEach((name) => {
+    const input = requestForm.elements.namedItem(name);
+    if (input) input.setCustomValidity(total === 0 && !vesselName ? "Enter at least one truck count or a vessel name." : "");
+  });
+}
+
 function updateConditionalFields() {
   const portField = requestForm.elements.namedItem("column12");
   const port = portField.value;
@@ -156,13 +181,11 @@ function updateConditionalFields() {
   const otherPort = requestForm.elements.namedItem("otherPort");
   const otherService = requestForm.elements.namedItem("otherService");
   const transhipment = requestForm.elements.namedItem("column13");
-  const vesselName = requestForm.elements.namedItem("column19");
   const showOtherPort = showPort && port === "Other";
   const showOtherService = requestForm.elements.namedItem("column21").value === "Other";
   const showTranshipment = showPort && (showOtherPort ? otherPort.value.trim().toUpperCase() : port) === "SUBIC";
-  const showVessel = requestForm.elements.namedItem("truckType").value === "Vessel";
   [[portField, "request-port-field", showPort], [otherPort, "other-port-field", showOtherPort], [otherService, "other-service-field", showOtherService],
-    [transhipment, "transhipment-field", showTranshipment], [vesselName, "vessel-name-field", showVessel]
+    [transhipment, "transhipment-field", showTranshipment]
   ].forEach(([input, id, visible]) => {
     document.getElementById(id).hidden = !visible;
     input.required = visible;
@@ -179,8 +202,15 @@ requestForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   document.querySelector("#request-barcode-panel").hidden = true;
   uppercaseFormText(requestForm);
+  updateTruckCounts();
   validatePermitNumbers();
   if (!requestForm.reportValidity()) return;
+  const arrivalDepartureTime = requestForm.elements.namedItem("arrivalDepartureTime");
+  if (!window.EAD_EXAMINATION_FORM.validateTimeField(arrivalDepartureTime)) {
+    arrivalDepartureTime.reportValidity();
+    return;
+  }
+  window.EAD_EXAMINATION_FORM.formatTimeField(arrivalDepartureTime);
   const requestTime = requestForm.elements.namedItem("column22");
   if (!window.EAD_EXAMINATION_FORM.validateTimeField(requestTime)) {
     requestTime.reportValidity();
@@ -204,6 +234,7 @@ requestForm.addEventListener("submit", async (event) => {
     updateFiledDateTime();
     const formData = new FormData(requestForm);
     const fields = requestHeaders.map((_, index) => String(formData.get(`column${index}`) ?? "").trim());
+    while (fields.length < 37) fields.push("");
     fields[1] = window.EAD_EXAMINATION_FORM.parseTime(fields[1]);
     fields[22] = window.EAD_EXAMINATION_FORM.parseTime(fields[22]);
     try {
@@ -215,15 +246,25 @@ requestForm.addEventListener("submit", async (event) => {
       fields[9] = permits[0].number;
       fields[12] = fields[12] === "Other" ? String(formData.get("otherPort") ?? "").trim() : fields[12];
       fields[21] = fields[21] === "Other" ? String(formData.get("otherService") ?? "").trim() : fields[21];
-      const truckIndex = truckTypes.indexOf(String(formData.get("truckType") ?? ""));
-      if (truckIndex >= 0) fields[14 + truckIndex] = "1";
+      fields[14] = String(formData.get("lclCount") ?? "").trim();
+      fields[15] = String(formData.get("20FootCount") ?? "").trim();
+      fields[16] = String(formData.get("40FootCount") ?? "").trim();
+      fields[17] = String(formData.get("45FootCount") ?? "").trim();
+      fields[19] = String(formData.get("column19") ?? "").trim();
+      fields[18] = fields[19] ? "1" : "";
+      fields[20] = String(
+        [14, 15, 16, 17].reduce((sum, index) => sum + (Number(fields[index]) || 0), 0)
+      );
+      fields[34] = window.EAD_EXAMINATION_FORM.parseTime(String(formData.get("arrivalDepartureTime") ?? "").trim()) || "";
+      fields[35] = String(formData.get("documentCount") ?? "").trim();
+      fields[36] = String(formData.get("examinationDate") ?? "").trim();
       const result = await window.EADSheets.send("submitRequest", {
         clientEmail: String(formData.get("clientEmail") ?? "").trim(),
         fields,
         permits
       });
       requestForm.elements.namedItem("column2").value = result.controlNumber;
-      const confirmed = result.requestVersion === 6 && result.permitCount === permits.length;
+      const confirmed = result.requestVersion === 7 && result.permitCount === permits.length;
       if (confirmed) {
         document.querySelector("#request-barcode-code").innerHTML = window.EADBarcode.toSvg(result.controlNumber);
         document.querySelector("#request-barcode-reference").textContent = result.controlNumber;
@@ -272,6 +313,7 @@ requestForm.addEventListener("input", (event) => {
   if (event.isComposing) return;
   uppercaseTextInput(event.target);
   if (event.target.name === "permitNumber") validatePermitNumbers();
+  if (["lclCount", "20FootCount", "40FootCount", "45FootCount", "column19"].includes(event.target.name)) updateTruckCounts();
 });
 requestForm.addEventListener("compositionend", (event) => {
   uppercaseTextInput(event.target);

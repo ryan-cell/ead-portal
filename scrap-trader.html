@@ -10,11 +10,13 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="request-examination.css">
     <link rel="stylesheet" href="scrap-trader.css">
+    <link rel="stylesheet" href="official-form-editor.css">
     <script src="theme-toggle.js" defer></script>
     <script src="scrap-trader-config.js" defer></script>
     <script src="google-sheets-config.js" defer></script>
     <script src="google-sheets-api.js" defer></script>
     <script src="scrap-trader.js" defer></script>
+    <script src="official-form-editor.js" defer></script>
   </head>
   <body>
     <main class="request-page">
@@ -36,18 +38,19 @@
           <div>
             <p class="eyebrow">AUTHORITY OF THE FREEPORT AREA OF BATAAN</p>
             <h1 id="form-title">Application for Scrap Trader Accreditation</h1>
-            <p class="intro">Complete the applicant information and indicate which supporting documents accompany your application. Only complete document sets are accepted for processing.</p>
+            <p class="intro">Complete the applicant information and upload the applicable general requirements. Only complete document sets are accepted for processing.</p>
           </div>
         </div>
-        <div class="form-notice"><span aria-hidden="true">i</span><div><strong>Processing time:</strong> Scrap Traders: 7 working days, 40 minutes. Scrap Traders and Waste Hauling: 8 working days, 40 minutes. Supporting documents must accompany the application; this online form records the checklist and does not upload or replace those documents.</div></div>
+        <div class="form-notice"><span aria-hidden="true">i</span><div><strong>Processing time:</strong> Scrap Traders: 7 working days, 40 minutes. Scrap Traders and Waste Hauling: 8 working days, 40 minutes. Upload a photo or scanned copy of each applicable general requirement below.</div></div>
         <div class="form-notice privacy-notice"><span aria-hidden="true">i</span><div><strong>Privacy notice</strong><br>The Authority of the Freeport Area of Bataan (AFAB) ensures that data gathered in this form are held under strict confidentiality in accordance with the Data Privacy Act of 2012 (R.A. 10173).</div></div>
         <form id="scrap-trader-client-form" class="public-examination-form">
           <div id="scrap-trader-fields" class="scrap-trader-fields"></div>
           <section class="scrap-form-section" aria-labelledby="scrap-requirements-title">
             <div class="scrap-section-heading">
-              <div><p class="eyebrow">SUPPORTING DOCUMENTS</p><h2 id="scrap-requirements-title">Requirements checklist</h2></div>
-              <span class="scrap-section-note">Mark each document included with this application.</span>
+              <div><p class="eyebrow">SUPPORTING DOCUMENTS</p><h2 id="scrap-requirements-title">General requirements</h2></div>
             </div>
+            <p class="scrap-upload-help">Upload at least one JPEG, PNG, or PDF for each applicable requirement, including the accomplished application form. Use the <a href="EAD-FM-031%20Rev.%2000%20Application%20for%20Scrap%20Trader%20Accreditation.docx.pdf" target="_blank" rel="noopener noreferrer">blank application form</a> if needed. Multiple files are allowed; maximum 30 files and 8 MB combined. Additional requirements are marked on page 2.</p>
+            <div id="scrap-trader-uploads" class="scrap-upload-list"></div>
             <div id="scrap-trader-requirements" class="scrap-requirement-list"></div>
           </section>
           <fieldset class="scrap-declaration">
@@ -55,8 +58,10 @@
             <p>I affirm that I personally completed this application and that the information and supporting documents submitted are true, correct, and complete. I agree to abide by AFAB rules and regulations and understand that false or misleading information may result in denial, revocation, penalties, or a hold on transactions. I acknowledge that notices sent to my provided email or contact number are deemed received. I consent to AFAB's collection, use, and lawful sharing of my personal data for legitimate business purposes under R.A. 10173, and confirm that I have secured any necessary consent from concerned parties.</p>
             <label class="scrap-consent"><input name="declarationAccepted" type="checkbox" required><span>I have read and agree to the declaration and consent above.</span></label>
           </fieldset>
-          <button class="submit-request" type="submit">Submit accreditation application</button>
-          <p id="scrap-trader-confirmation" class="request-confirmation" role="status" aria-live="polite"></p>
+          <div class="scrap-submit-bar">
+            <button class="submit-request" type="submit">Submit accreditation application</button>
+            <p id="scrap-trader-confirmation" class="request-confirmation" role="status" aria-live="polite"></p>
+          </div>
         </form>
       </section>
       <footer class="request-footer">EAD Portal <span>·</span> Scrap Trader Accreditation</footer>

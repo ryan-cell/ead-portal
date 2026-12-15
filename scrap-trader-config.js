@@ -44,7 +44,9 @@ window.EAD_SCRAP_TRADER = Object.freeze({
     { name: "scrapMaterials", label: "Types of scrap materials", type: "checkboxes", options: "materials", required: true, group: "Scope of operations", wide: true },
     { name: "scrapMaterialsOther", label: "Other scrap material", type: "text", group: "Scope of operations" },
     { name: "materialsAndUses", label: "Nature of scrap materials and intended uses", type: "textarea", required: true, group: "Scope of operations", wide: true },
-    { name: "signatoryName", label: "Owner / authorized signatory full name", type: "text", required: true, group: "Authorized signatory", wide: true },
+    { name: "signatoryName", label: "Owner / authorized signatory last name", type: "text", required: true, group: "Authorized signatory" },
+    { name: "signatoryFirstName", label: "Owner / authorized signatory first name", type: "text", required: true, group: "Authorized signatory" },
+    { name: "signatoryMiddleName", label: "Owner / authorized signatory middle name", type: "text", group: "Authorized signatory" },
     { name: "signatureTypedName", label: "Typed signature (owner / authorized signatory)", type: "text", required: true, group: "Authorized signatory", wide: true },
     { name: "signatoryDesignation", label: "Designation", type: "text", required: true, group: "Authorized signatory" },
     { name: "signatoryEmail", label: "Email address", type: "email", group: "Authorized signatory" },
@@ -57,9 +59,13 @@ window.EAD_SCRAP_TRADER = Object.freeze({
     { name: "hazardousWaste", label: "Will transport hazardous waste?", type: "checkbox", group: "Additional requirements" },
     { name: "tsdFacility", label: "Operating a treatment, storage and disposal facility?", type: "checkbox", group: "Additional requirements" },
     { name: "environmentalClearanceDate", label: "DENR ECC/CNC issue date", type: "date", group: "Additional requirements" },
-    { name: "processorName", label: "Authorized processor name (if applicable)", type: "text", group: "Authorized processor", wide: true },
-    { name: "processorIdPresented", label: "Processor government-issued ID", type: "text", group: "Authorized processor" },
-    { name: "processorIdNumber", label: "Processor ID number", type: "text", group: "Authorized processor" },
-    { name: "authorizationLetterAttached", label: "Authorization letter attached", type: "checkbox", group: "Authorized processor" }
+    { name: "processorName", label: "Processor last name (if applicable)", type: "text", group: "Page 2: Authorized processor" },
+    { name: "processorFirstName", label: "Processor first name", type: "text", group: "Page 2: Authorized processor" },
+    { name: "processorMiddleInitial", label: "Processor middle initial", type: "text", group: "Page 2: Authorized processor" },
+    { name: "processorIdPresented", label: "Processor government-issued ID", type: "text", group: "Page 2: Authorized processor" },
+    { name: "processorIdNumber", label: "Processor ID number", type: "text", group: "Page 2: Authorized processor" },
+    { name: "processorIdIssueDate", label: "Processor ID date of issuance", type: "text", placeholder: "YYYY-MM-DD", pattern: "[0-9]{4}-[0-9]{2}-[0-9]{2}", group: "Page 2: Authorized processor" },
+    { name: "processorIdExpiryDate", label: "Processor ID expiration date", type: "text", placeholder: "YYYY-MM-DD", pattern: "[0-9]{4}-[0-9]{2}-[0-9]{2}", group: "Page 2: Authorized processor" },
+    { name: "authorizationLetterAttached", label: "Authorization letter attached", type: "checkbox", group: "Page 2: Authorized processor" }
   ]
 });

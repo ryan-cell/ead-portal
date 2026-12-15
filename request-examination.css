@@ -41,6 +41,10 @@ h1 { margin: 0; font: 700 clamp(20px, 3vw, 26px)/1.3 Manrope, sans-serif; letter
 .request-field input:focus, .request-field select:focus, .request-field textarea:focus { border-color: #83a0ef; box-shadow: 0 0 0 3px rgba(71, 116, 232, .1); }
 .request-field input[readonly] { background: #f5f7fb; color: #78849a; }
 .request-field small { align-self: start; margin-top: -8px; color: #78849a; font-size: 11px; font-weight: 400; }
+.truck-count-field { grid-column: 1 / -1; }
+.truck-count-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.truck-count-grid label { min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.truck-count-grid input { width: 100%; }
 .request-radio-field { min-width: 0; margin: 0; padding: 0; border: 0; color: #33415a; font-size: 13px; font-weight: 600; }
 .request-radio-field legend { padding: 0; }
 .request-radio-options { min-height: 42px; display: flex; align-items: center; gap: 20px; }
@@ -81,6 +85,7 @@ h1 { margin: 0; font: 700 clamp(20px, 3vw, 26px)/1.3 Manrope, sans-serif; letter
   .eyebrow { font-size: 9px; }
   .intro { font-size: 11px; }
   .request-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .truck-count-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .permit-number-row { grid-template-columns: minmax(0, 1fr); }
   .permit-number-row .request-secondary-button { justify-self: start; margin-top: 0; }
   .submit-request { width: 100%; }

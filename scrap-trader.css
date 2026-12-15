@@ -21,15 +21,22 @@
 .scrap-requirement-row input[type="checkbox"] { flex: 0 0 auto; margin: 2px 0 0; accent-color: #427f68; }
 .scrap-expiry-field { width: 150px; flex: 0 0 auto; display: grid; gap: 4px; color: var(--muted); font-size: 9px; }
 .scrap-expiry-field input { min-width: 0; height: 28px; padding: 3px 5px; border: 1px solid #dfe5ef; border-radius: 5px; background: #fff; color: var(--ink); font-size: 10px; }
+.scrap-upload-help { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.scrap-upload-list { display: grid; gap: 10px; margin: 12px 0; }
+.scrap-upload-field { display: grid; gap: 6px; padding: 10px; border: 1px solid #e5e9ef; border-radius: 6px; color: var(--ink); font-size: 12px; }
+.scrap-upload-field[hidden] { display: none; }
+.scrap-upload-field input { max-width: 100%; font-size: 12px; }
 .scrap-declaration { margin: 14px 0 0; padding: 13px 15px; border: 1px solid #e5e9ef; border-radius: 7px; }
 .scrap-declaration legend { padding: 0 5px; color: var(--ink); font: 700 13px Manrope, sans-serif; }
 .scrap-declaration p { margin: 2px 0 12px; color: #5f6d80; font-size: 11px; line-height: 1.65; }
 .scrap-consent { display: flex; align-items: flex-start; gap: 8px; color: #33415a; font-size: 12px; font-weight: 600; line-height: 1.5; }
-.scrap-trader-card .submit-request { margin-top: 16px; background: #286d54; }
+.scrap-submit-bar { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; padding: 10px 0; border-top: 1px solid #e5e9ef; background: #fff; }
+.scrap-trader-card .submit-request { margin-top: 0; background: #286d54; }
 .scrap-trader-card .submit-request:hover { background: #205a45; }
 .privacy-notice { margin-top: -3px; background: #f5faf7; border-color: #dcebe2; }
 
 [data-theme="dark"] .scrap-form-section { border-color: #2a3647; }
+[data-theme="dark"] .scrap-submit-bar { background: #1a2332; border-color: #2a3647; }
 [data-theme="dark"] .scrap-form-section h2, [data-theme="dark"] .scrap-check-section legend,
 [data-theme="dark"] .scrap-declaration legend { color: var(--ink); }
 [data-theme="dark"] .scrap-check-option, [data-theme="dark"] .scrap-consent { color: var(--ink); }

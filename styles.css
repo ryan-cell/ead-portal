@@ -77,6 +77,83 @@ button { cursor: pointer; }
 .request-section-copy h2 { margin: 0; color: #263650; font: 700 18px Manrope, sans-serif; letter-spacing: -.035em; }
 .request-section-copy > p:last-child { margin: 6px 0 0; color: #78849a; font-size: 12px; line-height: 1.6; }
 .public-request-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; }
+.waste-actions { display: flex; flex-wrap: nowrap; gap: 6px; }
+.waste-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid #cbd5d1; border-radius: 8px; background: #fff; color: #1f4d3a; cursor: pointer; }
+.waste-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.waste-icon:hover, .waste-icon:focus-visible { background: #e8f1ed; outline: 2px solid #1f4d3a; outline-offset: 1px; }
+.waste-icon-danger { color: #b42318; }
+.waste-icon-danger:hover, .waste-icon-danger:focus-visible { background: #fdecea; outline-color: #b42318; }
+.waste-modal:not([hidden]) { position: fixed; z-index: 1000; top: 5vh; left: 50%; transform: translateX(-50%); width: min(920px, 94vw); max-height: 90vh; overflow-y: auto; margin: 0; background: #fff; border-radius: 12px; box-shadow: 0 0 0 100vmax rgba(15, 23, 20, .55), 0 20px 50px rgba(0, 0, 0, .3); }
+.waste-modal-head { position: sticky; top: -1px; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: -4px 0 12px; padding: 4px 0 10px; background: #fff; border-bottom: 1px solid #dfe6e2; }
+.waste-modal-head h2 { margin: 0; }
+.waste-modal-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; font-size: 26px; line-height: 1; cursor: pointer; }
+.waste-modal-close:hover { background: #eef1ef; }
+#waste-review.waste-modal { width: min(980px, 96vw); padding: 0; border: 0; border-radius: 16px; }
+#waste-review .waste-review-head { top: 0; margin: 0; padding: 22px 26px 18px; background: linear-gradient(135deg, #172c4f, #244f76); border: 0; color: #fff; }
+.waste-review-head .eyebrow { margin: 0 0 5px; color: #b8d3e8; font-size: 9px; letter-spacing: .16em; }
+.waste-review-head h2 { color: #fff; font-size: 23px; }
+.waste-review-head p:last-child { margin: 5px 0 0; color: #d3e0ed; font-size: 12px; }
+#waste-review .waste-modal-close { flex: 0 0 auto; color: #fff; }
+#waste-review .waste-modal-close:hover { background: rgba(255, 255, 255, .12); }
+.waste-review-details { padding: 20px 26px 0; background: #f6f8fb; }
+.waste-application-summary { overflow: hidden; border: 1px solid #dfe6ef; border-radius: 12px; background: #fff; box-shadow: 0 3px 14px rgba(30, 55, 90, .06); }
+.waste-summary-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid #e8edf3; background: #fbfcfe; }
+.waste-summary-title > div { display: flex; flex-direction: column; gap: 3px; }
+.waste-summary-title span, .waste-application-summary dt { color: #7a879b; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.waste-summary-title strong { color: #172c4f; font: 700 17px Manrope, sans-serif; }
+.waste-status-badge { padding: 6px 10px; border: 1px solid #c9d8e8; border-radius: 999px; background: #edf5fb; color: #315d7c !important; }
+.waste-application-summary dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 6px 18px 12px; }
+.waste-application-summary dl > div { min-width: 0; padding: 12px 12px 8px 0; }
+.waste-application-summary dt { margin-bottom: 5px; }
+.waste-application-summary dd { margin: 0; color: #27364d; font-size: 12px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.waste-material-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; padding-bottom: 20px; }
+.waste-material-columns section { padding: 15px 16px; border: 1px solid #dfe6ef; border-radius: 10px; background: #fff; }
+.waste-material-columns h3 { margin: 0 0 10px; color: #34445d; font-size: 12px; }
+.waste-material-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.waste-material-list li { display: flex; justify-content: space-between; gap: 12px; padding-top: 7px; border-top: 1px solid #edf0f4; color: #43516a; font-size: 11px; }
+.waste-material-list strong { color: #1f4d3a; white-space: nowrap; }
+.waste-material-empty { margin: 0; color: #929cad; font-size: 11px; font-style: italic; }
+#waste-review-form { padding: 22px 26px 0; }
+.waste-decision-section { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid #e7ebf1; }
+.waste-section-heading { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 14px; }
+.waste-section-number { display: grid; flex: 0 0 27px; height: 27px; place-items: center; border-radius: 8px; background: #eaf0fb; color: #3f61b6; font-size: 11px; font-weight: 800; }
+.waste-section-heading h3 { margin: 1px 0 3px; color: #21334f; font: 700 14px Manrope, sans-serif; }
+.waste-section-heading p { margin: 0; color: #7a879b; font-size: 10px; line-height: 1.5; }
+.waste-review-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.waste-review-grid .field { margin: 0; gap: 6px; }
+.waste-review-grid .field > span, .waste-approval-options > span { color: #59677c; font-size: 10px; font-weight: 700; }
+.waste-review-grid .field input, .waste-review-grid .field select, .waste-review-grid .field textarea { border-color: #dce3ec; border-radius: 8px; background: #fff; }
+.waste-review-grid .field select { grid-column: span 2; }
+.waste-review-grid .field textarea { min-height: 78px; padding: 11px 13px; resize: vertical; }
+.waste-review-wide { grid-column: 1 / -1; }
+.waste-review-findings { grid-column: span 3; }
+.waste-approval-options { display: grid; grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: end; gap: 7px; }
+.waste-approval-options > span { grid-column: 1 / -1; }
+.waste-approval-options label { display: flex; min-height: 39px; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #dce3ec; border-radius: 8px; color: #43516a; font-size: 10px; font-weight: 600; }
+.waste-approval-options input { width: 15px; height: 15px; margin: 0; accent-color: #4774e8; }
+.waste-review-notice { margin: 0 0 12px; padding: 10px 12px; border-left: 3px solid #7c98d7; border-radius: 0 7px 7px 0; background: #f2f5fb; color: #647188; font-size: 10px; line-height: 1.55; }
+#waste-review-status:empty { display: none; }
+#waste-review-status { margin: 0 0 12px; padding: 10px 12px; border: 1px solid #e1e7ef; border-radius: 7px; background: #f8fafc; color: #4c5d75; }
+.waste-review-actions { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: space-between; gap: 14px; margin: 18px -26px 0; padding: 14px 26px; border-top: 1px solid #dfe5ed; background: rgba(255, 255, 255, .96); box-shadow: 0 -8px 20px rgba(30, 50, 80, .05); backdrop-filter: blur(8px); }
+.waste-review-actions-main { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.waste-edit-rows { display: grid; gap: 8px; margin: 8px 0; }
+.waste-edit-row { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; }
+@media (max-width: 760px) {
+  #waste-review.waste-modal { width: calc(100vw - 18px); max-height: 96vh; top: 2vh; }
+  #waste-review .waste-review-head, .waste-review-details, #waste-review-form { padding-right: 16px; padding-left: 16px; }
+  .waste-application-summary dl, .waste-material-columns, .waste-review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .waste-review-findings { grid-column: span 1; }
+  .waste-review-actions { align-items: stretch; flex-direction: column-reverse; margin-right: -16px; margin-left: -16px; padding-right: 16px; padding-left: 16px; }
+  .waste-review-actions-main { justify-content: stretch; }
+  .waste-review-actions .button { flex: 1 1 auto; }
+}
+@media (max-width: 480px) {
+  .waste-summary-title, .waste-material-columns, .waste-application-summary dl, .waste-review-grid { grid-template-columns: 1fr; }
+  .waste-summary-title { align-items: flex-start; display: flex; flex-direction: column; }
+  .waste-approval-options, .waste-review-wide, .waste-review-findings { grid-column: auto; }
+  .waste-review-actions-main { flex-direction: column; }
+  .waste-review-actions .button { width: 100%; }
+}
 .public-client-schedule { margin: 14px 4px 0; padding: 21px 24px; overflow: hidden; border: 1px solid #e6ebf4; border-radius: 11px; background: #fff; box-shadow: 0 8px 26px rgba(27,45,80,.045); }
 .public-client-schedule-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
 .public-client-schedule-heading .eyebrow { margin-bottom: 6px; color: #7185b3; }
@@ -860,33 +937,45 @@ tbody tr:hover { background: var(--table-hover); }
 .scrap-trader-status.completed { background: #e6f7ee; color: #236541; }
 .scrap-documents-summary { color: #526074; font-size: 10px; white-space: nowrap; }
 .scrap-documents-summary.has-expiry { color: #9c3025; font-weight: 700; }
-.scrap-trader-modal { width: min(100%, 1240px); max-height: min(calc(100vh - 28px), 980px); padding: 17px; display: flex; flex-direction: column; }
-.scrap-trader-modal .modal-heading { flex: 0 0 auto; margin-bottom: 12px; }
+.scrap-trader-modal { width: min(100%, 1180px); max-height: min(calc(100vh - 28px), 980px); padding: 0; display: flex; flex-direction: column; overflow: hidden; border: 0; border-radius: 16px; box-shadow: 0 24px 65px rgba(18, 35, 60, .3); }
+.scrap-trader-modal .modal-heading { flex: 0 0 auto; margin: 0; }
+.scrap-trader-review-head { padding: 21px 25px 18px; background: linear-gradient(135deg, #172c4f, #244f76); }
+.scrap-trader-review-head .eyebrow { margin: 0 0 5px; color: #b8d3e8; font-size: 9px; letter-spacing: .16em; }
+.scrap-trader-review-head h2 { color: #fff; font-size: 23px; }
+.scrap-trader-review-head p:last-child { margin: 5px 0 0; color: #d3e0ed; font-size: 11px; }
+.scrap-trader-review-head .icon-button { color: #fff; }
+.scrap-trader-review-head .icon-button:hover { background: rgba(255, 255, 255, .12); }
+.scrap-trader-review-summary { display: grid; flex: 0 0 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; padding: 1px; background: #dfe6ef; border-bottom: 1px solid #dfe6ef; }
+.scrap-trader-review-summary > div { min-width: 0; padding: 13px 16px; background: #f8fafc; }
+.scrap-trader-review-summary span { display: block; margin-bottom: 4px; color: #7a879b; font-size: 8px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.scrap-trader-review-summary strong { display: block; overflow: hidden; color: #263a57; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .modal.scrap-trader-modal form { min-height: 0; display: flex; flex-direction: column; }
-.scrap-trader-staff-fields { min-height: 0; display: block; overflow-y: auto; padding: 2px 6px 0 0; }
-.scrap-admin-section { margin: 0 0 14px; padding: 0 0 13px; border: 0; border-bottom: 1px solid var(--line); }
-.scrap-admin-section legend { margin-bottom: 9px; padding: 0; color: var(--ink); font: 700 12px Manrope, sans-serif; }
-.scrap-admin-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 11px; }
-.scrap-admin-grid .field { min-width: 0; gap: 4px; margin-bottom: 7px; }
+.scrap-trader-staff-fields { min-height: 0; display: block; overflow-y: auto; padding: 20px 25px 4px; background: #f6f8fb; }
+.scrap-admin-section { margin: 0 0 16px; padding: 0; overflow: hidden; border: 1px solid #dfe6ef; border-radius: 11px; background: #fff; box-shadow: 0 2px 10px rgba(35, 60, 90, .04); }
+.scrap-admin-section legend { width: 100%; margin: 0; padding: 11px 14px; border-bottom: 1px solid #e5eaf1; background: #fbfcfe; color: #2c405e; font: 700 12px Manrope, sans-serif; }
+.scrap-admin-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 13px; padding: 14px; }
+.scrap-admin-grid .field { min-width: 0; gap: 5px; margin: 0; }
 .scrap-admin-grid .field.wide { grid-column: 1 / -1; }
 .scrap-trader-staff-fields .field { min-width: 0; }
-.scrap-trader-staff-fields .field > span { color: var(--muted); font-size: 10px; }
-.scrap-trader-staff-fields :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 34px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 10px; }
+.scrap-trader-staff-fields .field > span { color: #68768b; font-size: 9px; font-weight: 700; }
+.scrap-trader-staff-fields :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 38px; padding: 8px 10px; border: 1px solid #dce3ec; border-radius: 7px; outline: 0; background: #fff; color: var(--ink); font-size: 11px; }
+.scrap-trader-staff-fields :is(input, select, textarea):focus { border-color: #7896df; box-shadow: 0 0 0 3px rgba(71, 116, 232, .1); }
 .scrap-trader-staff-fields textarea { min-height: 58px; resize: vertical; }
-.scrap-admin-checks { display: flex; flex-wrap: wrap; gap: 7px 12px; }
+.scrap-admin-checks { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 12px 14px 14px; }
 .scrap-admin-check { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--ink); font-size: 10px; line-height: 1.4; }
 .scrap-admin-check input { width: auto; min-height: 0; margin: 1px 0 0; accent-color: #348369; }
-.scrap-admin-requirements { display: grid; gap: 7px; }
-.scrap-admin-requirement { display: grid; grid-template-columns: minmax(150px, 1.6fr) repeat(3, minmax(100px, .75fr)); align-items: center; gap: 7px; padding: 7px; border: 1px solid var(--line); border-radius: 5px; }
+.scrap-admin-requirements { display: grid; gap: 8px; padding: 12px 14px 14px; }
+.scrap-admin-requirement { display: grid; grid-template-columns: minmax(175px, 1.6fr) repeat(4, minmax(105px, .75fr)); align-items: center; gap: 10px; padding: 10px; border: 1px solid #e0e6ee; border-radius: 8px; background: #fbfcfe; }
 .scrap-admin-requirement[hidden] { display: none; }
 .scrap-admin-requirement > span { color: var(--ink); font-size: 10px; line-height: 1.45; }
 .scrap-admin-requirement .field { margin: 0; }
 .scrap-admin-requirement .field > span { font-size: 9px; }
-.scrap-admin-workflow { display: grid; gap: 7px; }
-.scrap-admin-stage { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(120px, .65fr) minmax(145px, .8fr) minmax(160px, 1fr); align-items: center; gap: 7px; padding: 7px; border: 1px solid var(--line); border-radius: 5px; }
+.scrap-admin-workflow { display: grid; gap: 8px; padding: 12px 14px 14px; }
+.scrap-admin-stage { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(120px, .65fr) minmax(145px, .8fr) minmax(165px, 1fr); align-items: center; gap: 10px; padding: 10px; border: 1px solid #e0e6ee; border-radius: 8px; background: #fbfcfe; }
 .scrap-admin-stage > strong { color: var(--ink); font-size: 10px; }
-.scrap-trader-modal-note { flex: 0 0 auto; margin: 0 0 9px; text-align: left; }
-.scrap-trader-modal .modal-actions { flex: 0 0 auto; flex-wrap: wrap; }
+.scrap-trader-modal-note { flex: 0 0 auto; margin: 0; padding: 10px 25px; border-top: 1px solid #e3e8f0; background: #f8fafc; color: #69768a; font-size: 9px; line-height: 1.5; text-align: left; }
+.scrap-trader-modal .scrap-trader-review-actions { position: sticky; bottom: 0; z-index: 2; flex: 0 0 auto; flex-wrap: wrap; margin: 0; padding: 13px 25px; border-top: 1px solid #dfe5ed; background: rgba(255, 255, 255, .96); box-shadow: 0 -8px 20px rgba(30, 50, 80, .05); }
+.scrap-trader-review-actions #scrap-trader-delete { margin-right: auto; }
 :root[data-theme="dark"] #app-screen .scrap-summary-pending { border-color: #9d7f32; background: #574616; }
 :root[data-theme="dark"] #app-screen .scrap-summary-pending :is(span, strong) { color: #fff1c2; }
 :root[data-theme="dark"] #app-screen .scrap-summary-expiring { border-color: #a65959; background: #5b2b2b; }
@@ -901,6 +990,7 @@ tbody tr:hover { background: var(--table-hover); }
 :root[data-theme="dark"] #app-screen ~ .modal-backdrop .scrap-admin-stage { border-color: var(--line); }
 @media (max-width: 760px) {
   .scrap-trader-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scrap-trader-review-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scrap-admin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scrap-admin-requirement { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scrap-admin-requirement > span { grid-column: 1 / -1; }
@@ -911,7 +1001,11 @@ tbody tr:hover { background: var(--table-hover); }
   .scrap-trader-controls select, .scrap-trader-controls .search-field, .scrap-trader-controls .button { max-width: none; flex: 1 1 100%; }
   .scrap-admin-grid, .scrap-admin-requirement, .scrap-admin-stage { grid-template-columns: minmax(0, 1fr); }
   .scrap-admin-requirement > span { grid-column: auto; }
-  .scrap-trader-modal { max-height: 94vh; padding: 12px; }
+  .scrap-trader-modal { max-height: 96vh; padding: 0; border-radius: 12px; }
+  .scrap-trader-review-head, .scrap-trader-staff-fields { padding-right: 15px; padding-left: 15px; }
+  .scrap-trader-review-summary { grid-template-columns: 1fr; }
+  .scrap-trader-modal-note, .scrap-trader-modal .scrap-trader-review-actions { padding-right: 15px; padding-left: 15px; }
+  .scrap-trader-review-actions #scrap-trader-delete { width: 100%; margin: 0; }
   .scrap-trader-modal .modal-actions .button { flex: 1 1 auto; }
 }
 .examiner-schedule-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }

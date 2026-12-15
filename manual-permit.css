@@ -10,6 +10,7 @@
 .manual-permit-commodity-row-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .manual-permit-commodity-row-heading strong { color: #536078; font-size: 11px; }
 .manual-permit-commodity-row-heading .button { min-height: 30px; padding: 0 9px; font-size: 10px; }
+.manual-permit-commodity-row-heading .button[hidden] { display: none; }
 .manual-permit-commodity-row textarea { min-height: 42px; }
 .manual-permit-documents { margin-top: 20px; }
 .manual-permit-documents h2 { margin: 0 0 12px; color: var(--ink); font-size: 15px; }
@@ -23,6 +24,18 @@
 .manual-permit-choice-group { margin: 8px 0; }
 .manual-permit-choice { display: flex; align-items: flex-start; gap: 8px; margin: 7px 0; color: var(--ink); font-size: 12px; }
 .manual-permit-choice input { flex: 0 0 auto; margin: 1px 0 0; }
+.manual-permit-type-picker { display: none; }
+.is-correction .manual-permit-type-picker { display: flex; grid-column: 1 / -1; }
+.manual-permit-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.manual-permit-choices[hidden] { display: none; }
+#manual-permit-correction-open[hidden] { display: none; }
+.manual-permit-choice-button { min-height: 80px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 16px; border: 1px solid #dfe5ef; border-radius: 8px; background: #f8fbff; color: #2457b8; cursor: pointer; font: 700 14px "DM Sans", "Segoe UI", sans-serif; text-align: left; }
+.manual-permit-choice-button:hover, .manual-permit-choice-button:focus-visible { border-color: #4774e8; background: #edf2ff; }
+.manual-permit-choice-button span { color: #536078; font-size: 11px; }
+dialog.manual-permit-preview-modal { width: min(100% - 28px, 1000px); max-width: none; max-height: 92vh; overflow-y: auto; color: #17243b; }
+.manual-permit-preview-modal::backdrop { background: rgba(15,27,48,.55); }
+.manual-permit-preview-modal:not([open]) { display: none; }
+#manual-permit-pdf-status:empty { display: none; }
 
 @media (min-width: 601px) and (max-width: 900px) {
   .manual-permit-commodity-row:not(.manual-permit-attachment-row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }

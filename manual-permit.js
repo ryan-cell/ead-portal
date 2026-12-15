@@ -66,6 +66,10 @@ function resetCommodityItems() {
 function renderManualPermitClientForm() {
   manualPermitFields.innerHTML = manualPermitConfig.clientFields.map((field) => {
     if (field.type === "bring-classification" || field.type === "bring-purposes") return renderManualPermitBringChoices(field);
+    if (field.name === "permitType") {
+      const required = field.required ? " required" : "";
+      return `<label class="request-field manual-permit-type-picker"><span>${escapeManualPermitHtml(field.label)}${field.required ? '<span class="required-marker" aria-hidden="true">*</span>' : ""}</span><select class="manual-permit-type-select" name="${field.name}"${required}><option value="">Select permit or transaction type</option>${manualPermitConfig[field.options].map((option) => `<option value="${escapeManualPermitHtml(option)}">${escapeManualPermitHtml(option)}</option>`).join("")}</select></label>`;
+    }
     if (field.name === "commodityDescription") {
       return `
         <section class="manual-permit-commodity-section" aria-labelledby="manual-permit-commodity-heading">
@@ -304,6 +308,7 @@ manualPermitForm.addEventListener("submit", async (event) => {
         : "Thank you! Your application has been saved in this browser preview, but has not been submitted to EAD.";
       manualPermitConfirmation.classList.toggle("is-success", submissionConfirmed);
       manualPermitForm.reset();
+      manualPermitForm.elements.namedItem("permitType").value = record.permitType;
       resetCommodityItems();
       manualPermitAttachments.innerHTML = "";
       manualPermitForm.elements.namedItem("applicationDate").value = getManualPermitDateValue();
@@ -366,9 +371,37 @@ manualPermitForm.addEventListener("change", (event) => {
 updateManualPermitClientScopes();
 updateManualPermitPurposeFields(manualPermitForm);
 updateManualPermitBringFields(manualPermitForm);
+document.querySelector("#manual-permit-preview-print").addEventListener("click", async () => {
+  const button = document.querySelector("#manual-permit-preview-print");
+  const status = document.querySelector("#manual-permit-pdf-status");
+  button.disabled = true;
+  status.textContent = "Preparing the filled PDF...";
+  try {
+    uppercaseFormText(manualPermitForm);
+    const formData = new FormData(manualPermitForm);
+    const values = Object.fromEntries([...formData.entries()].map(([key, value]) => [key, typeof value === "string" ? value.trim() : ""]));
+    ["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues", "bringClassification", "bringPurposes"].forEach((name) => {
+      values[name] = formData.getAll(name).map((value) => String(value).trim()).join("; ");
+    });
+    const type = manualPermitForm.elements.namedItem("permitType").value;
+    const bytes = await createManualPermitPdf(type, values);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `manual-permit-${type === "Transfer Notification" ? "TN" : type}.pdf`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status.textContent = "Filled PDF downloaded. Open it to print. Submitting the application requires the additional details and attachments below.";
+  } catch (error) {
+    status.textContent = `Could not prepare the PDF: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
 const correctionParameter = new URLSearchParams(window.location.hash.slice(1)).get("correction");
 if (correctionParameter !== null) {
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  document.querySelector("#manual-permit-choices").hidden = true;
   manualPermitForm.hidden = true;
   document.querySelector("#manual-permit-notice").textContent = "Checking your correction link...";
   const match = /^([A-Za-z0-9_-]{1,128})\.([a-f0-9]{64})$/.exec(correctionParameter);
@@ -415,8 +448,11 @@ if (correctionParameter !== null) {
       document.querySelector("#manual-permit-notice").textContent =
         "Make your corrections and submit them for EAD review. The verified email address cannot be changed here. Select the checkbox to replace all attachments.";
       manualPermitForm.querySelector(".submit-request").textContent = "Submit correction";
+      manualPermitForm.classList.add("is-correction");
       updateCorrectionAttachmentVisibility();
       manualPermitForm.hidden = false;
+      document.querySelector("#manual-permit-correction-open").hidden = false;
+      manualPermitForm.dispatchEvent(new Event("manual-permit-correction-ready"));
     }).catch((error) => {
       document.querySelector("#manual-permit-notice").textContent = `Could not open the correction: ${error.message}`;
     });

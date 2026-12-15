@@ -122,7 +122,6 @@ let users = [
   },
   ...[
     ["Francis Anthony B. Emata", "Division Manager A"],
-    ["Ariston P. Merino", "Driver"],
     ["Menandro L. Salazar", "Enterprise Services Officer V"],
     ["Patrizia Beatrice R. Dela Rosa", "Document Examiner III"],
     ["Rachelle A. Sacdalan", "Document Examiner II"],
@@ -2769,7 +2768,7 @@ function openLocalManualPermitPhoto(event) {
     const stored = window.localStorage.getItem(window.EAD_SCRAP_TRADER.sequenceStorageKey);
     const sequences = stored ? JSON.parse(stored) : {};
     if (!sequences || typeof sequences !== "object" || Array.isArray(sequences)) throw new Error("Saved preview application numbers have an invalid format.");
-    const pattern = new RegExp(`^PREVIEW-(\\d{4})-${year}$`);
+    const pattern = new RegExp(`^STC-(\\d{4})-${year}$`);
     const highest = records.reduce((max, record) => {
       const match = pattern.exec(String(record.applicationNumber || ""));
       return match ? Math.max(max, Number(match[1])) : max;
@@ -2777,7 +2776,7 @@ function openLocalManualPermitPhoto(event) {
     if (!Number.isInteger(highest) || highest < 0 || highest >= 9999) throw new Error("The preview application number series has reached its limit.");
     sequences[year] = highest + 1;
     window.localStorage.setItem(window.EAD_SCRAP_TRADER.sequenceStorageKey, JSON.stringify(sequences));
-    return `PREVIEW-${String(highest + 1).padStart(4, "0")}-${year}`;
+    return `STC-${String(highest + 1).padStart(4, "0")}-${year}`;
   }
 
   function scrapTraderAdminFieldMarkup(field, record) {
@@ -2793,7 +2792,7 @@ function openLocalManualPermitPhoto(event) {
       ? `<select name="${field.name}"${field.required ? " required" : ""}><option value="">Select</option>${window.EAD_SCRAP_TRADER[field.options].map((option) => `<option value="${escapeHtml(option)}"${value === option ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`
       : field.type === "textarea"
         ? `<textarea name="${field.name}"${field.required ? " required" : ""}>${escapeHtml(value || "")}</textarea>`
-        : `<input name="${field.name}" type="${field.type}" value="${escapeHtml(value || "")}"${field.required ? " required" : ""}${field.type === "number" ? ' min="0" step="0.01"' : ""}>`;
+        : `<input name="${field.name}" type="${field.type}" value="${escapeHtml(value || "")}"${field.required ? " required" : ""}${field.type === "number" ? ' min="0" step="0.01"' : ""}${field.placeholder ? ` placeholder="${escapeHtml(field.placeholder)}"` : ""}${field.pattern ? ` pattern="${escapeHtml(field.pattern)}"` : ""}>`;
     return `<label class="field${field.wide ? " wide" : ""}"><span>${escapeHtml(field.label)}</span>${input}</label>`;
   }
 
@@ -2803,8 +2802,14 @@ function openLocalManualPermitPhoto(event) {
     const applicantSections = groups.map((group) => `<fieldset class="scrap-admin-section"><legend>${escapeHtml(group)}</legend><div class="scrap-admin-grid">${config.fields.filter((field) => field.group === group).map((field) => scrapTraderAdminFieldMarkup(field, record)).join("")}</div></fieldset>`).join("");
     const requirements = config.requirements.map((requirement) => {
       const data = scrapTraderRequirementStatus(record, requirement.id);
+      const links = (data.attachmentIds || []).map((id, index) => /^[A-Za-z0-9_-]+$/.test(id)
+        ? `<a href="https://drive.google.com/file/d/${encodeURIComponent(id)}/view" target="_blank" rel="noopener noreferrer">View document ${index + 1}</a>`
+        : `<span>Invalid document ID</span>`);
+      (data.attachmentPhotos || []).forEach((photo, index) => {
+        links.push(`<button type="button" class="button button-outline" data-scrap-upload="${escapeHtml(requirement.id)}" data-scrap-upload-index="${index}">View preview document ${index + 1}</button>`);
+      });
       return `<div class="scrap-admin-requirement" data-admin-requirement="${requirement.id}">
-        <span>${escapeHtml(requirement.label)}</span>
+        <span>${escapeHtml(requirement.label)}${links.length ? `<br>${links.join(" ")}` : ""}</span>
         <label class="field"><span>Status</span><select name="requirement_${requirement.id}_status">${config.requirementStatuses.map((status) => `<option${data.status === status ? " selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
         <label class="field"><span>Date received</span><input type="date" name="requirement_${requirement.id}_date" value="${escapeHtml(data.dateSubmitted || "")}"></label>
         <label class="field"><span>Valid until</span><input type="date" name="requirement_${requirement.id}_expiry" value="${escapeHtml(data.validUntil || "")}"></label>
@@ -2848,12 +2853,38 @@ function openLocalManualPermitPhoto(event) {
       const row = form.querySelector(`[data-admin-requirement="${requirement.id}"]`);
       row.hidden = !isScrapTraderRequirementApplicable(requirement, selected);
     });
-    document.querySelector("#scrap-trader-modal-title").textContent = record ? "Edit accreditation application" : "Add accreditation application";
+    document.querySelector("#scrap-trader-modal-title").textContent = record ? "Review accreditation application" : "Add accreditation application";
+    document.querySelector("#scrap-trader-review-summary").innerHTML = `
+      <div><span>Application number</span><strong>${escapeHtml(selected.applicationNumber || "Pending assignment")}</strong></div>
+      <div><span>Company</span><strong>${escapeHtml(selected.companyName || "New application")}</strong></div>
+      <div><span>Application type</span><strong>${escapeHtml(selected.applicationType || "Not selected")}</strong></div>
+      <div><span>Current status</span><strong>${escapeHtml(selected.applicationStatus || "Pending")}</strong></div>`;
     document.querySelector("#scrap-trader-save").textContent = record ? "Save changes" : "Save application";
     document.querySelector("#scrap-trader-delete").classList.toggle("is-hidden", !record);
     document.querySelector("#scrap-trader-modal").classList.remove("is-hidden");
     document.querySelector("#scrap-trader-staff-fields input:not([readonly])")?.focus();
   }
+
+  document.querySelector("#scrap-trader-staff-fields").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-scrap-upload]");
+    if (!button) return;
+    const recordId = document.querySelector('#scrap-trader-staff-form [name="recordId"]').value;
+    const requirement = scrapTraderRecords.find((item) => item.recordId === recordId)?.requirements?.find((item) => item.id === button.dataset.scrapUpload);
+    const file = requirement?.attachmentPhotos?.[Number(button.dataset.scrapUploadIndex)];
+    try {
+      if (!file || !["image/jpeg", "image/png", "application/pdf"].includes(file.type) || typeof file.data !== "string") throw new Error("The document data is invalid.");
+      const bytes = Uint8Array.from(atob(file.data), (character) => character.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: file.type }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      showToast(`Could not open application document: ${error.message}`);
+    }
+  });
 
   function closeScrapTraderModal() {
     document.querySelector("#scrap-trader-modal").classList.add("is-hidden");
@@ -2884,6 +2915,9 @@ function openLocalManualPermitPhoto(event) {
       validUntil: String(formData.get(`requirement_${requirement.id}_expiry`) || ""),
       remarks: String(formData.get(`requirement_${requirement.id}_remarks`) || "").trim()
     })).map((requirement) => {
+      const previous = existingRecord?.requirements?.find((item) => item.id === requirement.id);
+      if (previous?.attachmentIds) requirement.attachmentIds = previous.attachmentIds;
+      if (previous?.attachmentPhotos) requirement.attachmentPhotos = previous.attachmentPhotos;
       const definition = window.EAD_SCRAP_TRADER.requirements.find((item) => item.id === requirement.id);
       if (!isScrapTraderRequirementApplicable(definition, record)) return { ...requirement, status: "Not Applicable" };
       return requirement.status === "Not Applicable" ? { ...requirement, status: "Pending" } : requirement;
@@ -3909,6 +3943,8 @@ function openExaminationPrintView(record) {
     : [record];
   const permits = [...new Set(requestRecords.map((item) => String(item.column9 || "").trim()).filter(Boolean))];
   const shipmentTypes = [...new Set(requestRecords.map((item) => String(item.column8 || "").trim().toUpperCase()).filter(Boolean))];
+  const countShipmentType = ["IMPORT", "EXPORT", "FARM-IN", "FARM-OUT", "INTRA ZONESALE/TRANSFER", "SCRAP/WASTE DISPOSAL"]
+    .find((shipmentType) => shipmentTypes.includes(shipmentType));
   const selectedTransport = [14, 15, 16, 17, 18].filter((index) => Number(value(index)) > 0);
   const shipmentRows = [
     ["IMPORT", "IMPORT"], ["EXPORT", "EXPORT"], ["FARM-IN", "FARM-IN"], ["FARM-OUT", "FARM-OUT"],
@@ -3917,8 +3953,9 @@ function openExaminationPrintView(record) {
   ].map(([label, type]) => {
     const matches = requestRecords.filter((item) => String(item.column8 || "").trim().toUpperCase() === type);
     const count = new Set(matches.map((item) => String(item.column9 || "").trim()).filter(Boolean)).size;
+    const showCounts = type === countShipmentType;
     return `<tr><th>${label}</th>${[14, 15, 16, 17].map((index) =>
-      `<td>${shipmentTypes.length === 1 && matches.length && selectedTransport.length === 1 && selectedTransport[0] === index ? escapeHtml(value(20)) : ""}</td>`).join("")}<td>${count || ""}</td></tr>`;
+      `<td>${showCounts ? escapeHtml(value(index) || "") : ""}</td>`).join("")}<td>${showCounts ? escapeHtml(value(35) || "") : ""}</td></tr>`;
   }).join("");
   const permitRows = Array.from({ length: Math.max(10, permits.length) }, (_, index) => `
     <tr>
@@ -3955,7 +3992,7 @@ function openExaminationPrintView(record) {
         <tbody>
           <tr><th>COMPANY</th><td>${escapeHtml(value(3))}</td><th>DATE FILED</th><td>${escapeHtml(filedDate)}</td></tr>
           <tr><th>BROKERAGE/FORWARDER<br>(if applicable)</th><td>${escapeHtml(value(4))}</td><th>NAME OF BROKER/COMPANY REPRESENTATIVE</th><td>${escapeHtml(value(5))}</td></tr>
-          <tr><th>TIME OF ARRIVAL/DEPARTURE</th><td></td><th>SIGNATURE</th><td></td></tr>
+          <tr><th>TIME OF ARRIVAL/DEPARTURE</th><td>${escapeHtml(value(34) ? window.EAD_EXAMINATION_FORM.formatTime(value(34)) || value(34) : "")}</td><th>SIGNATURE</th><td></td></tr>
           <tr><th colspan="4" class="request-print-centered">TYPE OF CARRIER ${escapeHtml(carrier)}</th></tr>
         </tbody>
       </table>
@@ -3967,7 +4004,7 @@ function openExaminationPrintView(record) {
       </table>
       <table class="request-print-form">
         <tbody>
-          <tr><th>SERVICE REQUIRED AT</th><td>${escapeHtml(value(21))}</td><th>DATE</th><td>${escapeHtml(requestDate)}</td><th>TIME</th><td>${escapeHtml(requestTime)} ${checkOption("AM", requestPeriod === "AM")} ${checkOption("PM", requestPeriod === "PM")}</td></tr>
+          <tr><th>SERVICE REQUIRED AT</th><td>${escapeHtml(value(21))}</td><th>DATE</th><td>${escapeHtml(value(36) ? new Date(`${value(36)}T00:00:00`).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }) : requestDate)}</td><th>TIME</th><td>${escapeHtml(requestTime)} ${checkOption("AM", requestPeriod === "AM")} ${checkOption("PM", requestPeriod === "PM")}</td></tr>
           <tr><th>REMARKS</th><td colspan="5">${escapeHtml(remarks)}</td></tr>
         </tbody>
       </table>

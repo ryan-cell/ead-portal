@@ -17,6 +17,7 @@
     <script src="waste-disposal-config.js" defer></script>
     <script src="data/waste-disposal-template.js" defer></script>
     <script src="waste-disposal-pdf.js" defer></script>
+    <script src="waste-disposal-monitoring.js" defer></script>
     <script src="assets/vendor/pdf-lib/pdf-lib.min.js" defer></script>
     <script src="data/pbi-template.js" defer></script>
     <script src="data/manual-permit-templates.js" defer></script>
@@ -27,7 +28,6 @@
     <script src="google-sheets-api.js" defer></script>
     <script src="form-uppercase.js" defer></script>
     <script src="barcode.js" defer></script>
-    <script src="waste-disposal-monitoring.js" defer></script>
     <script src="app.js" defer></script>
     <script src="import-export-report.js" defer></script>
     <script src="client-faqs.js" defer></script>
@@ -768,7 +768,7 @@
           <section class="view-panel is-hidden" id="waste-disposal-view">
             <div class="page-heading records-heading">
               <div><p class="eyebrow">CLIENT FORMS &amp; EXTERNAL ENDORSEMENTS</p><h1>Scrap and Waste Disposal</h1><p class="muted">Review submissions and record FFD–EUD decisions signed outside the portal.</p></div>
-              <div class="heading-actions"><a class="button button-outline" href="waste-disposal.html" target="_blank" rel="noreferrer">Open client form</a><button class="button button-outline" id="waste-refresh" type="button">Refresh</button></div>
+              <div class="heading-actions"><button class="button button-primary" id="waste-add" type="button">Add disposal form</button><a class="button button-outline" href="waste-disposal.html" target="_blank" rel="noreferrer">Open client form</a><button class="button button-outline" id="waste-refresh" type="button">Refresh</button></div>
             </div>
             <section class="panel records-panel">
               <div class="table-toolbar">
@@ -780,22 +780,63 @@
               </div>
               <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Enterprise</th><th>Disposal date</th><th>FFD–EUD decision</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
             </section>
-            <section id="waste-review" class="panel records-panel" hidden>
-              <h2>Review disposal form</h2>
-              <div id="waste-details"></div>
-              <form id="waste-review-form">
-                <p>Record the decision and official's name only after the physical form is signed by FFD–EUD. This is not a digital approval or signature.</p>
+            <section id="waste-edit" class="panel records-panel waste-modal" role="dialog" aria-modal="true" aria-labelledby="waste-edit-title" hidden>
+              <header class="waste-modal-head"><h2 id="waste-edit-title">Add disposal form</h2><button class="waste-modal-close" type="button" aria-label="Close">&times;</button></header>
+              <form id="waste-edit-form">
                 <div class="scrap-admin-grid">
+                  <label class="field"><span>Enterprise *</span><select name="company" required></select></label>
+                  <label class="field"><span>Enterprise contact person *</span><input name="enterpriseContact" maxlength="200" required></label>
+                  <label class="field"><span>Enterprise contact number *</span><input name="enterprisePhone" maxlength="100" required></label>
+                  <label class="field"><span>Contact email *</span><input name="email" type="email" maxlength="254" required></label>
+                  <label class="field"><span>Date of disposal *</span><input name="disposalDate" type="date" required></label>
+                  <label class="field"><span>Accredited scrap buyer *</span><input name="buyer" maxlength="200" required></label>
+                  <label class="field"><span>Buyer contact person *</span><input name="buyerContact" maxlength="200" required></label>
+                  <label class="field"><span>Buyer contact number *</span><input name="buyerPhone" maxlength="100" required></label>
+                  <label class="field"><span>Number of carriers *</span><input name="carrierCount" type="number" min="1" max="9999" step="1" required></label>
+                  <label class="field"><span>Plate numbers *</span><input name="plates" maxlength="500" required></label>
+                  <label class="field"><span>Enterprise authorized official's printed name *</span><input name="officialName" maxlength="200" required></label>
+                </div>
+                <div data-materials="hazardous"><h3>Hazardous materials</h3><div class="waste-edit-rows"></div><button class="button button-outline" type="button" data-add-row>Add hazardous item</button></div>
+                <div data-materials="nonHazardous"><h3>Non-hazardous materials</h3><div class="waste-edit-rows"></div><button class="button button-outline" type="button" data-add-row>Add non-hazardous item</button></div>
+                <div class="heading-actions"><button class="button button-primary" type="submit">Save form</button><button class="button button-outline" id="waste-edit-close" type="button">Cancel</button></div>
+              </form>
+            </section>
+            <section id="waste-review" class="panel records-panel waste-modal" role="dialog" aria-modal="true" aria-labelledby="waste-review-title" hidden>
+              <header class="waste-modal-head waste-review-head">
+                <div><p class="eyebrow">APPLICATION REVIEW</p><h2 id="waste-review-title">Review disposal form</h2><p>Validate the client submission and record the official disposition.</p></div>
+                <button class="waste-modal-close" type="button" aria-label="Close">&times;</button>
+              </header>
+              <div id="waste-details" class="waste-review-details"></div>
+              <form id="waste-review-form">
+                <section class="waste-decision-section">
+                  <div class="waste-section-heading"><span class="waste-section-number">1</span><div><h3>Decision and endorsement</h3><p>Complete this section only after the physical form has been signed by FFD–EUD.</p></div></div>
+                  <div class="scrap-admin-grid waste-review-grid">
                   <label class="field"><span>External endorsement decision</span><select name="status" required><option>Pending endorsement</option><option>Approved for disposal</option><option>Denied for disposal</option></select></label>
-                  <label><input name="approvedHazardous" type="checkbox"> Hazardous materials approved</label>
-                  <label><input name="approvedNonHazardous" type="checkbox"> Non-hazardous materials approved</label>
+                  <div class="waste-approval-options"><span>Approved material categories</span><label><input name="approvedHazardous" type="checkbox"> Hazardous materials</label><label><input name="approvedNonHazardous" type="checkbox"> Non-hazardous materials</label></div>
                   <label class="field"><span>FFD–EUD official's printed name</span><input name="endorsementOfficial" maxlength="200"></label>
                   <label class="field"><span>Endorsement date</span><input name="endorsementDate" type="date"></label>
-                  <label class="field"><span>Denial reason</span><textarea name="denialReason" maxlength="2000"></textarea></label>
+                  <label class="field waste-review-wide"><span>Denial reason</span><textarea name="denialReason" maxlength="2000" placeholder="Required when rejecting the application"></textarea></label>
+                  </div>
+                </section>
+                <section class="waste-decision-section">
+                  <div class="waste-section-heading"><span class="waste-section-number">2</span><div><h3>EAD examination</h3><p>Record the examiner and findings, or leave both fields blank.</p></div></div>
+                  <div class="scrap-admin-grid waste-review-grid">
                   <label class="field"><span>EAD examiner's printed name</span><input name="examiner" maxlength="200"></label>
-                  <label class="field"><span>Examination findings</span><textarea name="examinationFindings" maxlength="2000"></textarea></label>
+                  <label class="field waste-review-findings"><span>Examination findings</span><textarea name="examinationFindings" maxlength="2000" placeholder="Enter examination observations"></textarea></label>
+                  </div>
+                </section>
+                <p class="waste-review-notice"><strong>Important:</strong> this review records an external endorsement. It does not create a digital signature or replace the signed physical form.</p>
+                <p id="waste-review-status" class="monitoring-period-note" role="status" aria-live="polite"></p>
+                <div class="waste-review-actions">
+                  <button class="button button-danger" id="waste-review-delete" type="button">Delete application</button>
+                  <div class="waste-review-actions-main">
+                    <button class="button button-outline" id="waste-review-print" type="button">View official PDF</button>
+                    <button class="button button-outline" id="waste-review-close" type="button">Close</button>
+                    <button class="button button-danger" id="waste-review-reject" type="button" data-waste-review-status="Denied for disposal">Reject</button>
+                    <button class="button button-primary" id="waste-review-approve" type="button" data-waste-review-status="Approved for disposal">Approved</button>
+                    <button class="button button-primary" type="submit">Save review</button>
+                  </div>
                 </div>
-                <div class="heading-actions"><button class="button button-primary" type="submit">Save review</button><button class="button button-outline" id="waste-review-print" type="button">Open filled official form (PDF)</button><button class="button button-outline" id="waste-review-close" type="button">Close</button></div>
               </form>
             </section>
           </section>
@@ -1296,16 +1337,17 @@
     </div>
     <div id="scrap-trader-modal" class="modal-backdrop is-hidden" role="presentation">
       <section class="modal scrap-trader-modal" role="dialog" aria-modal="true" aria-labelledby="scrap-trader-modal-title">
-        <div class="modal-heading">
-          <div><p class="eyebrow">APPLICATION &amp; PROCESSING RECORD</p><h2 id="scrap-trader-modal-title">Add accreditation application</h2></div>
+        <div class="modal-heading scrap-trader-review-head">
+          <div><p class="eyebrow">ACCREDITATION REVIEW</p><h2 id="scrap-trader-modal-title">Add accreditation application</h2><p>Review applicant information, documents, validity dates, and processing stages.</p></div>
           <button id="scrap-trader-modal-close" class="icon-button" type="button" aria-label="Close dialog">×</button>
         </div>
+        <div id="scrap-trader-review-summary" class="scrap-trader-review-summary"></div>
         <form id="scrap-trader-staff-form">
           <input name="recordId" type="hidden">
           <input name="revision" type="hidden">
           <div id="scrap-trader-staff-fields" class="scrap-trader-staff-fields"></div>
-          <p class="modal-note scrap-trader-modal-note">Processing targets follow the supplied workbook: receiving 60 minutes; evaluation 4 working days; drafting 3 hours; recommendation and endorsement 4 hours each; ODA/OAD 1 working day; advise and payment 40 minutes.</p>
-          <div class="modal-actions">
+          <p class="scrap-trader-modal-note"><strong>Processing targets:</strong> receiving 60 minutes · evaluation 4 working days · drafting 3 hours · recommendation and endorsement 4 hours each · ODA/OAD 1 working day · advise and payment 40 minutes.</p>
+          <div class="modal-actions scrap-trader-review-actions">
             <button class="button button-danger is-hidden" id="scrap-trader-delete" type="button">Delete application</button>
             <button class="button button-outline" id="scrap-trader-cancel" type="button">Cancel</button>
             <button class="button button-primary" id="scrap-trader-save" type="submit">Save application</button>
@@ -1327,7 +1369,7 @@
         <p class="modal-note print-request-note">The printable form is populated from the saved application. Open the PDF to review it and use the PDF viewer's Print control.</p>
       </section>
     </div>
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <section id="waste-staff-print" hidden></section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </body>
 </html>

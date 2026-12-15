@@ -2,6 +2,7 @@ const scrapTraderConfig = window.EAD_SCRAP_TRADER;
 const scrapTraderForm = document.querySelector("#scrap-trader-client-form");
 const scrapTraderFields = document.querySelector("#scrap-trader-fields");
 const scrapTraderRequirements = document.querySelector("#scrap-trader-requirements");
+const scrapTraderUploads = document.querySelector("#scrap-trader-uploads");
 const scrapTraderConfirmation = document.querySelector("#scrap-trader-confirmation");
 
 function escapeScrapTraderHtml(value) {
@@ -26,7 +27,7 @@ function scrapTraderInputMarkup(field) {
     ? `<select name="${field.name}"${required}><option value="">Select ${escapeScrapTraderHtml(field.label.toLowerCase())}</option>${scrapTraderConfig[field.options].map((option) => `<option value="${escapeScrapTraderHtml(option)}">${escapeScrapTraderHtml(option)}</option>`).join("")}</select>`
     : field.type === "textarea"
       ? `<textarea name="${field.name}" rows="3"${required}></textarea>`
-      : `<input name="${field.name}" type="${field.type}"${required}${field.type === "number" ? ' min="0" step="0.01"' : ""} autocomplete="off">`;
+      : `<input name="${field.name}" type="${field.type}"${required}${field.type === "number" ? ' min="0" step="0.01"' : ""}${field.placeholder ? ` placeholder="${escapeScrapTraderHtml(field.placeholder)}"` : ""}${field.pattern ? ` pattern="${escapeScrapTraderHtml(field.pattern)}"` : ""} autocomplete="off">`;
   return `<label class="request-field${field.wide ? " wide" : ""}"><span>${escapeScrapTraderHtml(field.label)}${field.required ? '<span class="required-marker" aria-hidden="true">*</span>' : ""}</span>${input}</label>`;
 }
 
@@ -61,6 +62,9 @@ function renderScrapTraderRequirements() {
         <label><input type="checkbox" name="document_${requirement.id}"${requirement.id === "applicationForm" ? " checked disabled" : ""}><span>${escapeScrapTraderHtml(requirement.label)}</span></label>
         ${requirement.annual ? `<label class="scrap-expiry-field"><span>Valid until</span><input type="date" name="expiry_${requirement.id}" aria-label="Business permit expiry date"></label>` : ""}
       </div>`).join("")}`).join("");
+  scrapTraderUploads.innerHTML = scrapTraderConfig.requirements.filter((item) => item.category === "General").map((requirement) =>
+    `<label class="scrap-upload-field" data-upload-requirement="${requirement.id}"><span>${escapeScrapTraderHtml(requirement.label)} <span class="required-marker" aria-hidden="true">*</span></span><input type="file" name="upload_${requirement.id}" accept="image/jpeg,image/png,application/pdf" multiple required></label>`
+  ).join("");
   updateScrapTraderRequirementVisibility();
 }
 
@@ -68,10 +72,20 @@ function updateScrapTraderRequirementVisibility() {
   scrapTraderConfig.requirements.forEach((requirement) => {
     const row = scrapTraderRequirements.querySelector(`[data-requirement-id="${requirement.id}"]`);
     const applicable = isScrapTraderRequirementApplicable(requirement);
-    row.hidden = !applicable;
-    const checkbox = row.querySelector('input[type="checkbox"]');
-    checkbox.disabled = !applicable;
+    row.hidden = !applicable || !requirement.annual;
+    const checkbox = scrapTraderForm.elements.namedItem(`document_${requirement.id}`);
+    const paperLabel = scrapTraderForm.querySelector(`[data-page-two-requirement="${requirement.id}"]`);
+    if (paperLabel) paperLabel.hidden = !applicable;
+    checkbox.disabled = !applicable || requirement.category === "General";
     if (!applicable) checkbox.checked = false;
+    const upload = scrapTraderUploads.querySelector(`[data-upload-requirement="${requirement.id}"]`);
+    if (upload) {
+      upload.hidden = !applicable;
+      const input = upload.querySelector("input");
+      input.disabled = !applicable;
+      input.required = applicable;
+      checkbox.checked = applicable && input.files.length > 0;
+    }
   });
 }
 
@@ -80,7 +94,7 @@ function localScrapTraderNumber(records) {
   const stored = localStorage.getItem(scrapTraderConfig.sequenceStorageKey);
   const sequences = stored ? JSON.parse(stored) : {};
   if (!sequences || typeof sequences !== "object" || Array.isArray(sequences)) throw new Error("Saved preview application numbers have an invalid format.");
-  const pattern = new RegExp(`^PREVIEW-(\\d{4})-${year}$`);
+  const pattern = new RegExp(`^STC-(\\d{4})-${year}$`);
   const highest = records.reduce((max, record) => {
     const match = pattern.exec(String(record.applicationNumber || ""));
     return match ? Math.max(max, Number(match[1])) : max;
@@ -88,7 +102,7 @@ function localScrapTraderNumber(records) {
   if (!Number.isInteger(highest) || highest < 0 || highest >= 9999) throw new Error("The preview application number series has reached its limit.");
   sequences[year] = highest + 1;
   localStorage.setItem(scrapTraderConfig.sequenceStorageKey, JSON.stringify(sequences));
-  return `PREVIEW-${String(highest + 1).padStart(4, "0")}-${year}`;
+  return `STC-${String(highest + 1).padStart(4, "0")}-${year}`;
 }
 
 function createScrapTraderApplication(formData) {
@@ -104,10 +118,12 @@ function createScrapTraderApplication(formData) {
   }
   record.requirements = scrapTraderConfig.requirements.map((requirement) => {
     const applicable = isScrapTraderRequirementApplicable(requirement);
-    const submitted = applicable && formData.has(`document_${requirement.id}`);
+    const submitted = applicable && (requirement.category === "General"
+      ? scrapTraderForm.elements.namedItem(`upload_${requirement.id}`).files.length > 0
+      : formData.has(`document_${requirement.id}`));
     return {
       id: requirement.id,
-      status: !applicable ? "Not Applicable" : requirement.id === "applicationForm" || submitted ? "Submitted" : "Pending",
+      status: !applicable ? "Not Applicable" : submitted ? "Submitted" : "Pending",
       dateSubmitted: submitted ? new Date().toISOString().slice(0, 10) : "",
       validUntil: submitted ? String(formData.get(`expiry_${requirement.id}`) || "") : "",
       remarks: ""
@@ -131,6 +147,30 @@ function createScrapTraderApplication(formData) {
   return record;
 }
 
+async function readScrapTraderUploads() {
+  const files = scrapTraderConfig.requirements.filter((item) => item.category === "General" && isScrapTraderRequirementApplicable(item))
+    .flatMap((item) => [...scrapTraderForm.elements.namedItem(`upload_${item.id}`).files].map((file) => ({ file, requirementId: item.id })));
+  if (!files.length || files.length > 30) throw new Error("Select no more than 30 requirement files.");
+  if (files.some(({ file }) => !file.size || !["image/jpeg", "image/png", "application/pdf"].includes(file.type))) {
+    throw new Error("Requirement files must be non-empty JPEG, PNG, or PDF files.");
+  }
+  if (files.reduce((total, { file }) => total + file.size, 0) > 8 * 1024 * 1024) throw new Error("Requirement files must be 8 MB or less combined.");
+  return Promise.all(files.map(({ file, requirementId }) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = String(reader.result).split(",")[1];
+      const prefix = atob(data.slice(0, 12));
+      const valid = file.type === "image/jpeg" ? prefix.startsWith("\xff\xd8\xff")
+        : file.type === "image/png" ? prefix.startsWith("\x89PNG\r\n\x1a\n") : prefix.startsWith("%PDF-");
+      if (!valid) return reject(new Error(`File "${file.name}" does not match its file type.`));
+      resolve({ requirementId, type: file.type, data });
+    };
+    reader.onerror = () => reject(new Error(`Could not read file "${file.name}".`));
+    reader.onabort = () => reject(new Error(`Reading file "${file.name}" was interrupted.`));
+    reader.readAsDataURL(file);
+  })));
+}
+
 function setScrapTraderConfirmation(message, isError = false) {
   scrapTraderConfirmation.textContent = message;
   scrapTraderConfirmation.classList.add("is-visible");
@@ -140,7 +180,7 @@ function setScrapTraderConfirmation(message, isError = false) {
 renderScrapTraderFields();
 renderScrapTraderRequirements();
 scrapTraderForm.addEventListener("change", (event) => {
-  if (["ownershipType", "applicationType", "hazardousWaste", "tsdFacility", "environmentalClearanceDate"].includes(event.target.name)) {
+  if (event.target.name.startsWith("upload_") || ["ownershipType", "applicationType", "hazardousWaste", "tsdFacility", "environmentalClearanceDate"].includes(event.target.name)) {
     updateScrapTraderRequirementVisibility();
   }
 });
@@ -151,10 +191,14 @@ scrapTraderForm.addEventListener("submit", async (event) => {
   button.disabled = true;
   try {
     const record = createScrapTraderApplication(new FormData(scrapTraderForm));
+    const uploads = await readScrapTraderUploads();
     if (window.EAD_SHEETS_API_URL) {
-      const saved = await window.EADSheets.send("submitScrapTraderApplication", { record });
+      const saved = await window.EADSheets.send("submitScrapTraderApplication", { record, uploads });
       if (!saved?.recordId || !saved?.applicationNumber) throw new Error("The server did not confirm the application number.");
-      setScrapTraderConfirmation(`Application received. Reference number: ${saved.applicationNumber}. Current status: ${saved.applicationStatus}. Keep this reference for inquiries.`);
+      const confirmed = saved.requirements?.reduce((total, item) => total + (item.attachmentIds?.length || 0), 0) === uploads.length;
+      setScrapTraderConfirmation(confirmed
+        ? `Application received. Reference number: ${saved.applicationNumber}. Current status: ${saved.applicationStatus}. Keep this reference for inquiries.`
+        : `Application ${saved.applicationNumber} was submitted, but document storage was not confirmed. Contact EAD; do not resubmit.`, !confirmed);
     } else {
       let records = [];
       const existing = localStorage.getItem(scrapTraderConfig.storageKey);
@@ -162,10 +206,13 @@ scrapTraderForm.addEventListener("submit", async (event) => {
       if (!Array.isArray(records)) throw new Error("Saved preview applications have an invalid format.");
       record.recordId = crypto.randomUUID();
       record.applicationNumber = localScrapTraderNumber(records);
+      record.requirements.forEach((item) => { item.attachmentPhotos = uploads.filter((upload) => upload.requirementId === item.id); });
       records.push(record);
       localStorage.setItem(scrapTraderConfig.storageKey, JSON.stringify(records));
       setScrapTraderConfirmation(`Preview application saved in this browser only. Reference number: ${record.applicationNumber}. It is not shared with EAD staff.`);
     }
+    const applicationDateDisplay = scrapTraderForm.querySelector("#scrap-trader-application-date-display");
+    if (applicationDateDisplay) applicationDateDisplay.value = record.applicationDate;
     scrapTraderForm.querySelectorAll("input, select, textarea, button").forEach((control) => { control.disabled = true; });
   } catch (error) {
     setScrapTraderConfirmation(error instanceof Error ? error.message : "The application could not be submitted. Please try again.", true);

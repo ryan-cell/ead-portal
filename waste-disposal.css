@@ -1,6 +1,32 @@
 .waste-materials { margin: 22px 0; }
+.waste-instructions { color: #536078; line-height: 1.5; }
+.waste-paper-scroll { max-width: 100%; overflow-x: auto; border: 1px solid #dfe5ef; background: #e9edf3; }
+.waste-paper { position: relative; width: 924px; height: 1307px; margin: 0 auto; background: #fff url("data/waste-disposal-form.png") no-repeat center / 924px 1307px; color-scheme: light; }
+.paper-field, .paper-row input, .paper-row select { position: absolute; height: 23px; min-width: 0; padding: 2px 4px; border: 1px solid #8cb4ed; border-radius: 2px; background: rgba(235, 246, 255, .92); color: #17243b; font: 12px Arial, sans-serif; }
+.paper-field:focus, .paper-row input:focus, .paper-row select:focus { outline: 2px solid #356bd6; outline-offset: -2px; }
+.paper-company { left: 195px; top: 118px; width: 382px; }
+.paper-reference { left: 664px; top: 118px; width: 194px; }
+.paper-enterprise-contact { left: 294px; top: 145px; width: 138px; }
+.paper-enterprise-phone { left: 436px; top: 145px; width: 142px; }
+.paper-date { left: 684px; top: 145px; width: 174px; }
+.paper-buyer { left: 278px; top: 172px; width: 300px; }
+.paper-carriers { left: 715px; top: 172px; width: 143px; }
+.paper-buyer-contact { left: 294px; top: 199px; width: 138px; }
+.paper-buyer-phone { left: 436px; top: 199px; width: 142px; }
+.paper-plates { left: 660px; top: 199px; width: 198px; }
+.paper-official { left: 585px; top: 601px; width: 260px; text-align: center; }
+.paper-mark { position: absolute; top: 248px; width: 20px; text-align: center; font: bold 15px Arial, sans-serif; }
+.paper-mark-hazardous { left: 165px; }
+.paper-mark-nonhazardous { left: 440px; }
+.paper-rows { position: absolute; left: 85px; top: 312px; width: 776px; display: grid; grid-template-rows: repeat(7, 27.7px); }
+.paper-row { position: relative; }
+.paper-row select { left: 2px; top: 2px; width: 112px; }
+.paper-row [data-item] { left: 117px; top: 2px; width: 261px; }
+.paper-row [data-quantity] { left: 384px; top: 2px; width: 388px; }
+.waste-email { max-width: 500px; margin-top: 20px; }
 .waste-rows { display: grid; gap: 8px; margin-bottom: 10px; }
-.waste-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.waste-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.waste-extra-row input, .waste-extra-row select { width: 100%; min-width: 0; min-height: 42px; padding: 8px; border: 1px solid #dfe5ef; border-radius: 7px; background: #fff; color: #17243b; font: inherit; }
 .waste-confirm { display: flex; gap: 8px; align-items: start; margin-top: 20px; }
 .waste-signatures, .waste-printout { display: none; }
 @media (max-width: 600px) { .waste-row { grid-template-columns: 1fr; } }
