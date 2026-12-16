@@ -23,6 +23,8 @@
 .scrap-paper-choice input:focus-visible { outline: 2px solid #356bd6; outline-offset: 2px; }
 .official-paper-check span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
 .official-paper-help { grid-column: 1 / -1; color: #536078; line-height: 1.5; }
+.manual-permit-paper-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #536078; font-size: 12px; }
+.manual-permit-paper-controls[hidden] { display: none; }
 .is-hidden { display: none !important; }
 .modal-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(15,27,48,.42); }
 .modal { width: min(100%, 440px); padding: 23px; border: 1px solid #edf0f5; border-radius: 11px; background: #fff; box-shadow: 0 24px 80px rgba(18,30,52,.22); }

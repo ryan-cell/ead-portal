@@ -2,7 +2,7 @@
 
 A responsive portal for examination and weighbridge records, user administration, and public examination requests. The static-site preview still works without a backend; connecting it to shared Google Sheets requires the Apps Script setup below.
 
-The examination request page uses regular form fields and captures arrival/departure time, truck counts by type, document count, and service date. The manual permit and scrap trader client pages display editable fields over their official form templates. Other details, including manual permit commodity rows and attachments, remain in the sections below. Select the manual permit type to show its corresponding template; handwritten signatures and staff-only decisions are not captured by these overlays.
+The examination request page uses regular form fields and captures arrival/departure time, truck counts by type, document count, and service date. The manual permit and scrap trader client pages display editable fields over their official form templates. Manual permit commodities can be added above the template and edited in its available rows or in the details below; additional PBI/PBO commodities print on continuation pages. Other details and attachments remain in the sections below. Select the manual permit type to show its corresponding template; handwritten signatures and staff-only decisions are not captured by these overlays.
 
 The public header's **SERVICES**, **SYSTEMS**, and **FORMS** dropdowns contain the EAD resource links and issuances.
 

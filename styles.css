@@ -26,6 +26,8 @@ button, input, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 .is-hidden { display: none !important; }
+html.restoring-staff-session #auth-screen { display: none; }
+html.restoring-staff-session #session-restore { display: grid !important; }
 .muted { color: var(--muted); }
 .eyebrow { margin: 0 0 10px; color: #8d98ac; font-size: 11px; font-weight: 700; letter-spacing: .15em; }
 

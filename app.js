@@ -3253,6 +3253,7 @@ if (isSheetsConnected()) {
 }
 document.addEventListener("DOMContentLoaded", async () => {
   const restore = document.querySelector("#session-restore");
+  document.documentElement.classList.remove("restoring-staff-session");
   if (isSheetsConnected() && eadSessionToken) {
     const generation = ++authGeneration;
     authScreen.classList.add("is-hidden");

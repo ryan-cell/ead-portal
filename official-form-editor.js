@@ -143,6 +143,12 @@
     const container = document.querySelector("#manual-permit-client-fields");
     const paper = makePaper(container, "manual-paper");
     const scroll = paper.parentElement;
+    const itemControls = document.createElement("div");
+    itemControls.className = "manual-permit-paper-controls";
+    itemControls.innerHTML = '<button class="button button-outline" type="button">＋ Add commodity</button><span></span>';
+    scroll.before(itemControls);
+    const addPaperItem = itemControls.querySelector("button");
+    const itemHelp = itemControls.querySelector("span");
     const previewModal = document.querySelector("#manual-permit-preview-modal");
     const previewReference = document.querySelector("#manual-permit-preview-reference");
     const previewTitle = document.querySelector("#manual-permit-preview-title");
@@ -160,36 +166,28 @@
       "Transfer Notification": "TRANSFER NOTIFICATION"
     };
     const itemFields = ["quantity", "commodityDescription", "unitOfMeasure", "itemDollarValues", "itemPesoValues"];
-    const firstItemField = (name) => container.querySelector(`.manual-permit-commodity-row [name="${name}"]`);
-    const itemInputs = new Map(itemFields.map((name) => {
-      const source = firstItemField(name);
-      const label = document.createElement("label");
-      const input = document.createElement("input");
-      label.className = "official-paper-field";
-      input.type = "text";
-      input.setAttribute("aria-label", `First commodity ${source.closest("label").querySelector("span").textContent.replace("*", "").trim()}`);
-      label.append(input);
-      paper.append(label);
-      input.addEventListener("input", () => {
-        const source = firstItemField(name);
-        source.value = input.value;
-        source.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      return [name, { label, input }];
-    }));
+    const commodityRows = () => [...container.querySelectorAll(".manual-permit-commodity-row:not(.manual-permit-attachment-row)")];
+    let itemInputs = [];
     manualForm.addEventListener("input", (event) => {
       const name = event.target.name;
-      if (itemInputs.has(name) && event.target === firstItemField(name)) {
-        itemInputs.get(name).input.value = event.target.value;
-      }
+      if (!itemFields.includes(name)) return;
+      const index = commodityRows().indexOf(event.target.closest(".manual-permit-commodity-row"));
+      const input = itemInputs[index]?.get(name);
+      if (input) input.value = event.target.value;
     });
     container.addEventListener("click", (event) => {
-      if (!event.target.closest("[data-remove-commodity]")) return;
-      itemFields.forEach((name) => { itemInputs.get(name).input.value = firstItemField(name).value; });
+      if (event.target.closest("#add-manual-permit-commodity, [data-remove-commodity]")) updateManualPaper();
+    });
+    addPaperItem.addEventListener("click", () => {
+      container.querySelector("#add-manual-permit-commodity").click();
+      const rows = commodityRows();
+      const lastInputs = itemInputs[rows.length - 1];
+      (lastInputs?.get("quantity") || rows[rows.length - 1].querySelector('[name="quantity"]')).focus();
     });
     function updateManualPaper() {
       const type = manualForm.elements.namedItem("permitType").value;
       scroll.hidden = !backgrounds[type];
+      itemControls.hidden = !backgrounds[type];
       if (!backgrounds[type]) return;
       paper.style.backgroundImage = `url("data/${backgrounds[type]}")`;
       const bring = type === "PBI" || type === "PBO";
@@ -223,15 +221,35 @@
       const itemLayout = bring
         ? [[48, 214, 91], [140, 214, 330], [472, 214, 140], [614, 214, 128], [745, 214, 130]]
         : [[44, type === "EXGP" ? 463 : 467, 95], [253, type === "EXGP" ? 463 : 467, 265], [141, type === "EXGP" ? 463 : 467, 109], null, null];
-      itemFields.forEach((name, index) => {
-        const { label, input } = itemInputs.get(name);
-        const position = itemLayout[index];
-        label.hidden = !position;
-        input.value = firstItemField(name).value;
-        if (position) {
-          Object.assign(label.style, { left: `${position[0]}px`, top: `${position[1]}px`, width: `${position[2]}px`, height: "23px" });
-        }
+      const pageRows = type === "PBI" ? 7 : type === "PBO" ? 5 : 10;
+      const rows = commodityRows();
+      itemInputs.forEach((inputs) => inputs.forEach((input) => input.closest("label").remove()));
+      itemInputs = rows.slice(0, pageRows).map((row, rowIndex) => {
+        const inputs = new Map();
+        itemFields.forEach((name, index) => {
+          const position = itemLayout[index];
+          if (!position) return;
+          const source = row.querySelector(`[name="${name}"]`);
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          label.className = "official-paper-field";
+          input.type = "text";
+          input.value = source.value;
+          input.setAttribute("aria-label", `Commodity ${rowIndex + 1} ${source.closest("label").querySelector("span").textContent.replace("*", "").trim()}`);
+          Object.assign(label.style, { left: `${position[0]}px`, top: `${position[1] + rowIndex * (bring ? 29.3 : 28)}px`, width: `${position[2]}px`, height: "23px" });
+          input.addEventListener("input", () => {
+            source.value = input.value;
+            source.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          label.append(input);
+          paper.append(label);
+          inputs.set(name, input);
+        });
+        return inputs;
       });
+      itemHelp.textContent = rows.length > pageRows
+        ? `Additional commodities are editable below the form${bring ? " and print on continuation pages" : "; this form prints at most 10 items"}.`
+        : "Additional commodity details and removal controls are below the form.";
     }
     function openManualPermitPreview() {
       updateManualPaper();

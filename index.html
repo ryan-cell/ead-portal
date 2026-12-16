@@ -4,6 +4,21 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f7fb">
+    <script>
+      try {
+        if (sessionStorage.getItem("ead-portal-session") || sessionStorage.getItem("ead-preview-session-v1")) {
+          document.documentElement.classList.add("restoring-staff-session");
+          window.addEventListener("load", () => {
+            if (document.documentElement.classList.contains("restoring-staff-session")) {
+              document.documentElement.classList.remove("restoring-staff-session");
+              console.error("Could not initialize staff session restoration.");
+            }
+          }, { once: true });
+        }
+      } catch (error) {
+        console.warn("Could not check the saved staff session:", error);
+      }
+    </script>
     <title>EAD Portal</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="styles.css">
