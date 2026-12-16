@@ -378,6 +378,24 @@
               </button>
             </div>
 
+            <div class="dashboard-detail-grid">
+              <section class="panel dashboard-detail">
+                <div class="panel-heading"><div><p class="eyebrow">EXAMINATIONS</p><h2>Examination overview</h2></div><button class="text-button" data-view="examinations" type="button">View records →</button></div>
+                <dl class="dashboard-metrics"><div><dt>Unique requests</dt><dd id="overview-requests">0</dd></div><div><dt>Completed rows</dt><dd><span id="overview-completed">0</span> <small id="overview-completed-rate">0%</small></dd></div><div><dt>Rows without control number</dt><dd id="overview-missing-controls">0</dd></div></dl>
+                <p class="dashboard-detail-note">Requests count distinct control numbers; statuses count rows.</p>
+              </section>
+              <section class="panel dashboard-detail">
+                <div class="panel-heading"><div><p class="eyebrow">MANUAL PERMITS</p><h2>Application pipeline</h2></div><button class="text-button" data-view="manual-permits" type="button">View permits →</button></div>
+                <dl class="dashboard-metrics" id="dashboard-permit-statuses"></dl>
+                <div class="dashboard-breakdown-title">By permit type</div><div class="dashboard-type-list" id="dashboard-permit-types"></div>
+              </section>
+              <section class="panel dashboard-detail">
+                <div class="panel-heading"><div><p class="eyebrow">WEIGHBRIDGE</p><h2>Slip completion</h2></div><button class="text-button" data-view="weighbridge" type="button">View slips →</button></div>
+                <dl class="dashboard-metrics"><div><dt>With tare out</dt><dd id="overview-tare-out">0</dd></div><div><dt>Without tare out</dt><dd id="overview-no-tare-out">0</dd></div><div><dt>Missing or invalid net weight</dt><dd id="overview-missing-weight">0</dd></div></dl>
+                <p class="dashboard-detail-note">Net cargo excludes blank and non-numeric net weights.</p>
+              </section>
+            </div>
+
             <section class="panel dashboard-trucks" aria-labelledby="dashboard-trucks-title">
               <div class="panel-heading"><div><p class="eyebrow">EXAMINATION REQUESTS</p><h2 id="dashboard-trucks-title">Trucks by shipment and container size</h2></div></div>
               <div class="dashboard-transport-filters">
@@ -429,24 +447,6 @@
                 </div>
               </div>
             </section>
-
-            <div class="dashboard-detail-grid">
-              <section class="panel dashboard-detail">
-                <div class="panel-heading"><div><p class="eyebrow">EXAMINATIONS</p><h2>Examination overview</h2></div><button class="text-button" data-view="examinations" type="button">View records →</button></div>
-                <dl class="dashboard-metrics"><div><dt>Unique requests</dt><dd id="overview-requests">0</dd></div><div><dt>Completed rows</dt><dd><span id="overview-completed">0</span> <small id="overview-completed-rate">0%</small></dd></div><div><dt>Rows without control number</dt><dd id="overview-missing-controls">0</dd></div></dl>
-                <p class="dashboard-detail-note">Requests count distinct control numbers; statuses count rows.</p>
-              </section>
-              <section class="panel dashboard-detail">
-                <div class="panel-heading"><div><p class="eyebrow">MANUAL PERMITS</p><h2>Application pipeline</h2></div><button class="text-button" data-view="manual-permits" type="button">View permits →</button></div>
-                <dl class="dashboard-metrics" id="dashboard-permit-statuses"></dl>
-                <div class="dashboard-breakdown-title">By permit type</div><div class="dashboard-type-list" id="dashboard-permit-types"></div>
-              </section>
-              <section class="panel dashboard-detail">
-                <div class="panel-heading"><div><p class="eyebrow">WEIGHBRIDGE</p><h2>Slip completion</h2></div><button class="text-button" data-view="weighbridge" type="button">View slips →</button></div>
-                <dl class="dashboard-metrics"><div><dt>With tare out</dt><dd id="overview-tare-out">0</dd></div><div><dt>Without tare out</dt><dd id="overview-no-tare-out">0</dd></div><div><dt>Missing or invalid net weight</dt><dd id="overview-missing-weight">0</dd></div></dl>
-                <p class="dashboard-detail-note">Net cargo excludes blank and non-numeric net weights.</p>
-              </section>
-            </div>
 
             <section id="dashboard-analytics" class="dashboard-analytics" aria-labelledby="dashboard-analytics-title">
               <div class="dashboard-analytics-heading">
