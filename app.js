@@ -963,13 +963,14 @@ function monitoringPeriodRange(period, month = "") {
 
 function monitoringDateInRange(value, range) {
   if (!range) return true;
-  if (range.missingMonth) return false;
+  if (range.missingMonth || range.missingDate) return false;
   const date = monitoringDate(value);
   return date !== null && date >= range.start && date <= range.end;
 }
 
 function monitoringPeriodDescription(range) {
   if (range?.missingMonth) return "Select a month to view transactions";
+  if (range?.missingDate) return "Select a valid date";
   return range ? `${new Date(range.start).toISOString().slice(0, 10)} to ${new Date(range.end).toISOString().slice(0, 10)}` : "All time";
 }
 
@@ -1559,6 +1560,24 @@ function dashboardRange() {
   return monitoringPeriodRange(document.querySelector("#dashboard-period").value);
 }
 
+function dashboardTransportRange() {
+  const period = document.querySelector("#dashboard-transport-period").value;
+  const date = document.querySelector("#dashboard-transport-date");
+  date.disabled = period === "dashboard" || period === "all";
+  if (period === "dashboard") return dashboardRange();
+  if (period === "all") return null;
+  return window.EAD_EXAMINATION_FORM.calendarPeriodRange(period, monitoringDate(date.value));
+}
+
+function dashboardPortRange(transportRange) {
+  const period = document.querySelector("#dashboard-port-period").value;
+  const date = document.querySelector("#dashboard-port-date");
+  date.disabled = period === "truck" || period === "all";
+  if (period === "truck") return transportRange;
+  if (period === "all") return null;
+  return window.EAD_EXAMINATION_FORM.calendarPeriodRange(period, monitoringDate(date.value));
+}
+
 function renderOverviewMetrics() {
   const range = dashboardRange();
   const examinations = fabSheetRecords.filter((record) => monitoringDateInRange(record.column0, range));
@@ -1599,6 +1618,51 @@ function renderOverviewMetrics() {
   if (otherTypes) types.push(["Other / unspecified", otherTypes]);
   document.querySelector("#dashboard-permit-types").innerHTML = types.map(([type, count]) =>
     `<span>${escapeHtml(type)} <strong>${count.toLocaleString()}</strong></span>`).join("");
+
+  const transportRange = dashboardTransportRange();
+  const transportInRange = (date) => monitoringDateInRange(date, transportRange);
+  const transportPeriod = document.querySelector("#dashboard-transport-period").value;
+  document.querySelector("#dashboard-transport-period-description").textContent =
+    `${transportPeriod === "dashboard" ? "Dashboard reporting period" : "Truck period"}: ${monitoringPeriodDescription(transportRange)}${transportPeriod === "week" ? " (Monday–Sunday)" : ""}.`;
+  const trucks = window.EAD_EXAMINATION_FORM.truckBreakdown(
+    fabSheetRecords, monitoringDate, transportInRange
+  );
+  document.querySelector("#dashboard-trucks-body").innerHTML = trucks.breakdown.map(({ label, counts }) => {
+    const total = counts.some((count) => count !== null) ? counts.reduce((sum, count) => sum + (count ?? 0), 0) : null;
+    return `<tr><th scope="row">${escapeHtml(label)}</th>${[...counts, total].map((count) =>
+      `<td>${count === null ? "—" : count.toLocaleString()}</td>`).join("")}</tr>`;
+  }).join("");
+  const truckChartMode = document.querySelector("#dashboard-trucks-chart-mode").value;
+  const truckChartEntries = truckChartMode === "size"
+    ? ["LCL", "20 footer", "40 footer", "45 footer"].map((label, index) =>
+      [label, trucks.breakdown.reduce((sum, item) => sum + (item.counts[index] ?? 0), 0)])
+    : trucks.breakdown.map(({ label, counts }) => [label, counts.reduce((sum, count) => sum + (count ?? 0), 0)]);
+  renderDashboardPie("#dashboard-trucks-pie", "#dashboard-trucks-legend", truckChartEntries,
+    truckChartMode === "size" ? "Trucks by container size" : "Trucks by shipment", "No truck counts available for this period.");
+  const truckWarnings = trucks.warnings;
+  document.querySelector("#dashboard-trucks-warnings").textContent =
+    `Excluded: ${truckWarnings.missingControl.toLocaleString()} rows without a control number; ${truckWarnings.invalidDate.toLocaleString()} requests with missing, invalid, or conflicting dates; ${truckWarnings.conflicting.toLocaleString()} requests with conflicting transport values; ${truckWarnings.unknown.toLocaleString()} requests with missing, invalid, or inconsistent transport counts; and ${truckWarnings.vessels.toLocaleString()} vessel-only requests. Totals include available counts only.`;
+
+  const portRange = dashboardPortRange(transportRange);
+  const portPeriod = document.querySelector("#dashboard-port-period").value;
+  const portUsesWeek = portPeriod === "week" || (portPeriod === "truck" && transportPeriod === "week");
+  document.querySelector("#dashboard-port-period-description").textContent =
+    `${portPeriod === "truck" ? "Same as truck period" : "Port period"}: ${monitoringPeriodDescription(portRange)}${portUsesWeek ? " (Monday–Sunday)" : ""}.`;
+  const ports = window.EAD_EXAMINATION_FORM.portBreakdown(
+    fabSheetRecords, monitoringDate, (date) => monitoringDateInRange(date, portRange)
+  );
+  document.querySelector("#dashboard-ports-body").innerHTML = ports.ports.length
+    ? ports.ports.map(({ name, requests, trucks: count }) =>
+      `<tr><th scope="row">${escapeHtml(name)}</th><td>${requests.toLocaleString()}</td><td>${count === null ? "—" : count.toLocaleString()}</td></tr>`).join("")
+    : '<tr><td class="empty-cell" colspan="3">No port counts available for this period.</td></tr>';
+  const portChartMode = document.querySelector("#dashboard-ports-chart-mode").value;
+  renderDashboardPie("#dashboard-ports-pie", "#dashboard-ports-legend",
+    ports.ports.map((port) => [port.name, port[portChartMode]]),
+    portChartMode === "trucks" ? "Trucks by port" : "Requests by port",
+    `No ${portChartMode === "trucks" ? "truck" : "request"} counts available for this period.`);
+  const portWarnings = ports.warnings;
+  document.querySelector("#dashboard-ports-warnings").textContent =
+    `Excluded from port counts: ${portWarnings.missingControl.toLocaleString()} rows without a control number; ${portWarnings.invalidDate.toLocaleString()} requests with missing, invalid, or conflicting dates; ${portWarnings.missingPort.toLocaleString()} requests without a port; ${portWarnings.conflictingPort.toLocaleString()} requests with conflicting ports. ${portWarnings.unknownTrucks.toLocaleString()} counted requests have unavailable or conflicting truck counts; truck totals include available counts only.`;
 
   const connected = dashboardConnectedDataLoaded && isSheetsConnected() && Boolean(eadSessionToken);
   document.querySelector("#dashboard-source").textContent = connected ? "Connected Google Sheets · last loaded data" : "Browser preview · snapshots and local records";
@@ -1781,6 +1845,29 @@ function weighbridgeDataStatus(record) {
   return "Complete";
 }
 
+function renderDashboardPie(pieSelector, legendSelector, values, description, emptyMessage) {
+  const pie = document.querySelector(pieSelector);
+  const legend = document.querySelector(legendSelector);
+  const entries = values.filter(([, count]) => count > 0);
+  const total = entries.reduce((sum, [, count]) => sum + count, 0);
+  if (!total) {
+    pie.style.background = "var(--line)";
+    pie.setAttribute("aria-label", emptyMessage);
+    legend.innerHTML = `<p class="dashboard-empty">${escapeHtml(emptyMessage)}</p>`;
+    return;
+  }
+  let offset = 0;
+  const segments = entries.map(([, count], index) => {
+    const start = offset;
+    offset += count / total * 100;
+    return `${chartColors[index % chartColors.length]} ${start}% ${offset}%`;
+  });
+  pie.style.background = `conic-gradient(${segments.join(", ")})`;
+  pie.setAttribute("aria-label", `${description}: ${entries.map(([label, count]) => `${label}, ${count}`).join("; ")}`);
+  legend.innerHTML = entries.map(([label, count], index) =>
+    `<div class="pie-legend-item"><span class="pie-swatch" style="--swatch-color:${chartColors[index % chartColors.length]}"></span><span class="pie-legend-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span><strong>${count.toLocaleString()} · ${(count / total * 100).toFixed(1)}%</strong></div>`).join("");
+}
+
 function renderStatusPie() {
   const statusCounts = new Map();
   const range = dashboardRange();
@@ -1805,26 +1892,8 @@ function renderStatusPie() {
     statusCounts.set(status, (statusCounts.get(status) || 0) + 1);
   });
   const entries = [...statusCounts.entries()].sort((a, b) => b[1] - a[1]);
-  const total = entries.reduce((sum, [, count]) => sum + count, 0);
-  if (!total) {
-    document.querySelector("#status-pie").style.background = "var(--line)";
-    const emptyMessage = `No ${subject.toLowerCase()} ${permitsMode ? "applications" : weighbridgeMode ? "slips" : "records"} in this period.`;
-    document.querySelector("#status-pie").setAttribute("aria-label", emptyMessage);
-    document.querySelector("#status-legend").innerHTML = `<p class="dashboard-empty">${escapeHtml(emptyMessage)}</p>`;
-    return;
-  }
-  let offset = 0;
-  const segments = entries.map(([label, count], index) => {
-    const start = offset;
-    offset += (count / total) * 100;
-    return `${chartColors[index % chartColors.length]} ${start}% ${offset}%`;
-  });
-  document.querySelector("#status-pie").style.background = `conic-gradient(${segments.join(", ")})`;
-  document.querySelector("#status-pie").setAttribute("aria-label", `${subject} status breakdown: ${entries.map(([label, count]) => `${label}, ${count}`).join("; ")}`);
-  document.querySelector("#status-legend").innerHTML = entries.map(([label, count], index) => {
-    const percentage = (count / total) * 100;
-    return `<div class="pie-legend-item"><span class="pie-swatch" style="--swatch-color:${chartColors[index % chartColors.length]}"></span><span class="pie-legend-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span><strong>${count.toLocaleString()} · ${percentage.toFixed(1)}%</strong></div>`;
-  }).join("");
+  const emptyMessage = `No ${subject.toLowerCase()} ${permitsMode ? "applications" : weighbridgeMode ? "slips" : "records"} in this period.`;
+  renderDashboardPie("#status-pie", "#status-legend", entries, `${subject} status breakdown`, emptyMessage);
 }
 
 function renderDashboardBreakdowns() {
@@ -2040,8 +2109,8 @@ function exportManualPermits() {
     ["quantity", "Quantity"],
     ["unitOfMeasure", "Unit of measure"],
     ["attachmentTypes", "Attachment types"],
-    ["itemDollarValues", "Item values in dollars (commodity order)"],
-    ["itemPesoValues", "Item values in pesos (commodity order)"],
+    ["itemDollarValues", "Unit / item values in USD (commodity order)"],
+    ["itemPesoValues", "Total / item values in PHP (commodity order)"],
     ["pesoValue", "Previous application total in pesos"],
     ["dollarValue", "Previous application total in dollars"],
     ["encoder", "Reviewed By"],
@@ -3169,6 +3238,8 @@ document.querySelector("#permit-update-panel").addEventListener("submit", handle
 document.querySelector("#menu-toggle").addEventListener("click", () => {
   document.querySelector("#sidebar").classList.toggle("is-open");
 });
+document.querySelector("#dashboard-transport-date").value = window.EAD_EXAMINATION_FORM.filedDateTime().date;
+document.querySelector("#dashboard-port-date").value = window.EAD_EXAMINATION_FORM.filedDateTime().date;
 renderOverviewMetrics();
 renderDashboardCharts();
 renderPublicExaminerSchedule("Loading examiner assignments...");
@@ -3242,6 +3313,12 @@ document.querySelector("#dashboard-period").addEventListener("change", () => {
   renderDashboardCharts();
   renderActivity();
 });
+document.querySelector("#dashboard-transport-period").addEventListener("change", renderOverviewMetrics);
+document.querySelector("#dashboard-transport-date").addEventListener("change", renderOverviewMetrics);
+document.querySelector("#dashboard-port-period").addEventListener("change", renderOverviewMetrics);
+document.querySelector("#dashboard-port-date").addEventListener("change", renderOverviewMetrics);
+document.querySelector("#dashboard-trucks-chart-mode").addEventListener("change", renderOverviewMetrics);
+document.querySelector("#dashboard-ports-chart-mode").addEventListener("change", renderOverviewMetrics);
 
 function updatePermitSaveButton() {
   document.querySelector("#permit-update-save").disabled =
@@ -3600,9 +3677,13 @@ async function handleManualPermitSave(event) {
       : String(formData.get(name) || "").trim();
   });
   const itemCount = record.commodityDescription.split(";").length;
-  if (["itemDollarValues", "itemPesoValues"].some((name) =>
-    record[name] && record[name].split(";").length > itemCount)) {
-    showToast("Enter at most one value per commodity, in commodity order. Use empty entries for missing values.");
+  const itemFields = ["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues"];
+  if (itemFields.some((name) => {
+    const values = String(record[name] || "").split(";").map((value) => value.trim());
+    return values.length !== itemCount || values.some((value) => !value);
+  })) {
+    showToast("Complete quantity, description, unit of measure, USD value, and PHP value for every commodity. Use NCV when a value is not applicable.");
+    manualPermitStaffForm.elements.namedItem("commodityDescription").focus();
     return;
   }
   const allowedScopes = window.EAD_MANUAL_PERMIT.scopesByPermitType[record.permitType] || [];

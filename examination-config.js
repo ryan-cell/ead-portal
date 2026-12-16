@@ -17,6 +17,155 @@ window.EAD_EXAMINATION_FORM = {
     "COMPANY PREMISES - PHASE 2", "Other"
   ],
   truckTypes: ["LCL", "20 footer", "40 footer", "45 footer", "Vessel"],
+  calendarPeriodRange(period, date) {
+    if (date === null) return { missingDate: true };
+    const selected = new Date(date);
+    const year = selected.getUTCFullYear();
+    const month = selected.getUTCMonth();
+    if (period === "day") return { start: date, end: date };
+    if (period === "week") {
+      const start = date - ((selected.getUTCDay() + 6) % 7) * 86400000;
+      return { start, end: start + 6 * 86400000 };
+    }
+    if (period === "month") return { start: Date.UTC(year, month, 1), end: Date.UTC(year, month + 1, 0) };
+    if (period === "half") {
+      const firstMonth = month < 6 ? 0 : 6;
+      return { start: Date.UTC(year, firstMonth, 1), end: Date.UTC(year, firstMonth + 6, 0) };
+    }
+    if (period === "year") return { start: Date.UTC(year, 0, 1), end: Date.UTC(year, 11, 31) };
+    throw new Error("Invalid truck and port reporting period.");
+  },
+  dashboardTransportCounts(rows) {
+    const numberValue = (value) => {
+      const text = String(value ?? "").trim().replace(/,/g, "");
+      if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+      const number = Number(text);
+      return Number.isFinite(number) ? number : null;
+    };
+    let invalid = false;
+    const signatures = rows.map((row) => {
+      const raw = Array.from({ length: 5 }, (_, index) => row[`column${14 + index}`]);
+      const values = raw.map(numberValue);
+      const totalText = String(row.column20 ?? "").trim();
+      const total = numberValue(row.column20);
+      if (raw.some((value, index) => String(value ?? "").trim() && values[index] === null) ||
+          (totalText && total === null)) {
+        invalid = true;
+        return null;
+      }
+      const counts = values.slice(0, 4).map((value) => value || 0);
+      const selected = counts.map((value, index) => value > 0 ? index : -1).filter((index) => index >= 0);
+      if (!selected.length) {
+        if (values[4] > 0) return { vessel: true };
+        if (total > 0) invalid = true;
+        return null;
+      }
+      const sum = counts.reduce((left, right) => left + right, 0);
+      if (total !== null && selected.length === 1 && sum === 1 && total > 0) {
+        counts[selected[0]] = total;
+      } else if (total !== null && total !== sum) {
+        invalid = true;
+        return null;
+      }
+      return { counts };
+    }).filter(Boolean);
+    const distinct = new Map(signatures.map((value) => [JSON.stringify(value), value]));
+    if (distinct.size > 1) return { status: "conflicting" };
+    if (invalid || !distinct.size) return { status: "unknown" };
+    return { status: "available", ...distinct.values().next().value };
+  },
+  truckBreakdown(records, dateValue, inRange) {
+    const categories = [
+      { label: "Import", types: ["IMPORT"] },
+      { label: "Export", types: ["EXPORT"] },
+      { label: "PBO (Farm-out)", types: ["FARM-OUT"] },
+      { label: "PBI (Farm-in)", types: ["FARM-IN"] },
+      { label: "TN (Transfer)", types: ["INTRA ZONESALE/TRANSFER", "INTRA ZONE SALE/TRANSFER"] }
+    ];
+    const warnings = { missingControl: 0, invalidDate: 0, conflicting: 0, unknown: 0, vessels: 0 };
+    const breakdown = categories.map(({ label, types }) => {
+      const groups = new Map();
+      records.forEach((row) => {
+        if (!types.includes(String(row.column8 ?? "").trim().toUpperCase())) return;
+        if (!["COMPLETED", "PARTIAL SHIPMENTS", "PETRON SHIPMENTS"].includes(String(row.column32 ?? "").trim().toUpperCase())) return;
+        const control = String(row.column2 ?? "").trim().toUpperCase();
+        if (!control) {
+          if (inRange(row.column0)) warnings.missingControl++;
+          return;
+        }
+        if (!groups.has(control)) groups.set(control, []);
+        groups.get(control).push(row);
+      });
+      const counts = [null, null, null, null];
+      groups.forEach((rows) => {
+        if (!rows.some((row) => inRange(row.column0))) return;
+        const dates = new Set(rows.map((row) => dateValue(row.column0)));
+        if (dates.size !== 1 || dates.has(null)) {
+          warnings.invalidDate++;
+          return;
+        }
+        const transport = this.dashboardTransportCounts(rows);
+        if (transport.status !== "available") {
+          warnings[transport.status]++;
+        } else if (transport.vessel) {
+          warnings.vessels++;
+        } else {
+          transport.counts.forEach((value, index) => {
+            if (value > 0) counts[index] = (counts[index] ?? 0) + value;
+          });
+        }
+      });
+      return { label, counts };
+    });
+    return { breakdown, warnings };
+  },
+  portBreakdown(records, dateValue, inRange) {
+    const warnings = { missingControl: 0, invalidDate: 0, missingPort: 0, conflictingPort: 0, unknownTrucks: 0 };
+    const groups = new Map();
+    records.forEach((row) => {
+      const category = String(row.column8 ?? "").trim().toUpperCase();
+      if (!["IMPORT", "EXPORT"].includes(category)) return;
+      if (String(row.column32 ?? "").trim().toUpperCase() !== "COMPLETED") return;
+      const control = String(row.column2 ?? "").trim().toUpperCase();
+      if (!control) {
+        if (inRange(row.column0)) warnings.missingControl++;
+        return;
+      }
+      const key = JSON.stringify([category, control]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    });
+    const ports = new Map();
+    groups.forEach((rows) => {
+      if (!rows.some((row) => inRange(row.column0))) return;
+      const dates = new Set(rows.map((row) => dateValue(row.column0)));
+      if (dates.size !== 1 || dates.has(null)) {
+        warnings.invalidDate++;
+        return;
+      }
+      const names = new Set(rows.map((row) => String(row.column12 ?? "").trim().toUpperCase().replace(/\s+/g, " ")).filter(Boolean));
+      if (!names.size) {
+        warnings.missingPort++;
+        return;
+      }
+      if (names.size > 1) {
+        warnings.conflictingPort++;
+        return;
+      }
+      const name = names.values().next().value;
+      if (!ports.has(name)) ports.set(name, { name, requests: 0, trucks: null });
+      const port = ports.get(name);
+      port.requests++;
+      const transport = this.dashboardTransportCounts(rows);
+      if (transport.status !== "available") {
+        warnings.unknownTrucks++;
+      } else {
+        const total = transport.vessel ? 0 : transport.counts.reduce((sum, count) => sum + count, 0);
+        port.trucks = (port.trucks ?? 0) + total;
+      }
+    });
+    return { ports: [...ports.values()].sort((a, b) => a.name.localeCompare(b.name)), warnings };
+  },
   staffTimeIndexes: [24, 25, 27, 28, 30, 31],
   permitExamples: {
     IMPORT: "AFAB01234526E or AFAB-012345-26I",

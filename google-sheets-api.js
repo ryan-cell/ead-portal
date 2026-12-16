@@ -37,7 +37,8 @@
     form.append(input);
 
     return new Promise((resolve, reject) => {
-      const timeout = window.setTimeout(() => finish(new Error("The Google Sheets request timed out.")), 30000);
+      const timeout = window.setTimeout(() => finish(new Error("The Google Sheets request timed out.")),
+        action === "submitRequest" ? 90000 : 30000);
       function finish(error, response) {
         window.removeEventListener("message", onMessage);
         window.clearTimeout(timeout);

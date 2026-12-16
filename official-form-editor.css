@@ -2,7 +2,6 @@
 .official-paper { position: relative; width: 924px; height: 1307px; margin: auto; background-color: white; background-repeat: no-repeat; background-size: 924px 100%; color-scheme: light; }
 .official-paper.scrap-paper { height: 1196px; background-image: url("data/scrap-trader-exact-1.png"); }
 .official-paper.scrap-paper-page-two { height: 1196px; background-image: url("data/scrap-trader-exact-2.png"); }
-.official-paper.examination-paper { height: 734px; background-image: url("data/examination-form-1.png"); }
 .official-paper-field { position: absolute !important; min-width: 0; margin: 0; padding: 0; }
 .official-paper-field[hidden] { display: none !important; }
 .official-paper-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }

@@ -1527,10 +1527,12 @@ function manualPermitValidUntil_(startDate) {
 }
 
 function validateManualPermitItemValues_(record) {
-  const count = String(record.commodityDescription || "").split(";").length;
-  if (["itemDollarValues", "itemPesoValues"].some((name) =>
-    record[name] && record[name].split(";").length > count)) {
-    throw new Error("Enter at most one value per commodity, in commodity order.");
+  const fields = ["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues"];
+  const values = Object.fromEntries(fields.map((name) =>
+    [name, String(record[name] || "").split(";").map((value) => value.trim())]));
+  const count = values.commodityDescription[0] ? values.commodityDescription.length : 0;
+  if (!count || fields.some((name) => values[name].length !== count || values[name].some((value) => !value))) {
+    throw new Error("Complete the description, quantity, unit of measure, USD value, and PHP value for every commodity.");
   }
 }
 
@@ -2610,6 +2612,75 @@ function validExaminationPermit_(number, shipmentType) {
   return type === "SCRAP/WASTE DISPOSAL" && /^SWDF-\d{4}-\d{2}$/.test(text);
 }
 
+function examinationRequestPdf_(fields, permits) {
+  const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+  const value = (index) => escape(fields[index]);
+  const barcodePatterns = {
+    "0": "000110100", "1": "100100001", "2": "001100001", "3": "101100000",
+    "4": "000110001", "5": "100110000", "6": "001110000", "7": "000100101",
+    "8": "100100100", "9": "001100100", E: "100011000", F: "001011000",
+    R: "100000110", "-": "010000101", "*": "010010100"
+  };
+  if (!/^ERF-\d+-\d{2}$/.test(fields[2])) throw new Error("The examination reference cannot be encoded.");
+  let cursor = 10;
+  const bars = [];
+  for (const character of `*${fields[2]}*`) {
+    const pattern = barcodePatterns[character];
+    for (let index = 0; index < pattern.length; index++) {
+      const width = pattern[index] === "1" ? 2 : 1;
+      if (index % 2 === 0) bars.push(`<rect x="${cursor}" y="2" width="${width}" height="38"/>`);
+      cursor += width;
+    }
+    cursor++;
+  }
+  const barcode = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cursor + 9} 42" width="160" height="42" aria-label="Code 39 barcode"><rect width="100%" height="100%" fill="white"/><g fill="black">${bars.join("")}</g></svg>`;
+  const shipmentTypes = ["IMPORT", "EXPORT", "FARM-IN", "FARM-OUT", "INTRA ZONESALE/TRANSFER", "SCRAP/WASTE DISPOSAL"];
+  const selectedTypes = new Set(permits.map((permit) => permit.shipmentType));
+  const countType = shipmentTypes.find((type) => selectedTypes.has(type));
+  const shipmentRows = shipmentTypes.filter((type) => type !== "SCRAP/WASTE DISPOSAL" || selectedTypes.has(type))
+    .map((type) => `<tr><th>${type === "INTRA ZONESALE/TRANSFER" ? "INTRA ZONE SALE/TRANSFER" : type}</th>${[14, 15, 16, 17, 35]
+      .map((index) => `<td>${type === countType ? value(index) : ""}</td>`).join("")}</tr>`).join("");
+  const permitRows = permits.length > 1
+    ? `<h2>Permit numbers</h2><table><thead><tr><th>PERMIT NUMBER</th><th>SHIPMENT TYPE</th><th>TIME ATTENDED</th><th>TIME FINISHED</th><th>REMARKS</th></tr></thead><tbody>${permits.map((permit) =>
+      `<tr><td>${escape(permit.number)}</td><td>${escape(permit.shipmentType)}</td><td></td><td></td><td></td></tr>`).join("")}</tbody></table>`
+    : "";
+  const carrier = fields[19] ? `Vessel: ${value(19)}` : "";
+  const remarks = permits.length === 1 ? `Permit number: ${escape(permits[0].number)}` : "Permit numbers: see attached table.";
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    body { font-family: Arial, sans-serif; font-size: 9pt; color: #111; }
+    h1 { font-size: 12pt; text-align: center; margin: 0; }
+    h2 { font-size: 10pt; margin-top: 18pt; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { border: 1px solid #111; padding: 4px; text-align: left; overflow-wrap: anywhere; }
+    th { background: #ddd; font-weight: normal; }
+    .center { text-align: center; } .header td { text-align: center; }
+    .instructions { font-style: italic; } .footer { font-size: 7pt; }
+  </style></head><body>
+    <h1>EXAMINATION REQUEST FORM</h1>
+    <table class="header"><tr><td colspan="3"><strong>THE AUTHORITY OF THE FREEPORT AREA OF BATAAN</strong><br>FAB ENTERPRISE DEPARTMENT<br>ENTERPRISE ASSISTANCE DIVISION</td><td>REFERENCE NO.<br><strong>${value(2)}</strong><br>${barcode}</td></tr></table>
+    <p class="instructions">Instructions: Please accomplish this form by providing the required information on appropriate spaces and submit to EAD for assigning of examiner.</p>
+    <p>REGULAR [ ] &nbsp;&nbsp;&nbsp; OVERTIME [ ]</p>
+    <table><tr><th>COMPANY</th><td>${value(3)}</td><th>DATE FILED</th><td>${value(0)}</td></tr>
+    <tr><th>BROKERAGE/FORWARDER</th><td>${value(4)}</td><th>NAME OF BROKER/COMPANY REPRESENTATIVE</th><td>${value(5)}</td></tr>
+    <tr><th>TIME OF ARRIVAL/DEPARTURE</th><td>${value(34)}</td><th>SIGNATURE</th><td></td></tr>
+    <tr><th colspan="4" class="center">TYPE OF CARRIER ${carrier}</th></tr></table>
+    <table><tr><th rowspan="2">SHIPMENT</th><th colspan="4" class="center">NUMBER OF TRUCKS</th><th rowspan="2">NUMBER OF DOCUMENTS</th></tr>
+    <tr><th>LCL</th><th>20 footer</th><th>40 footer</th><th>45 footer</th></tr>${shipmentRows}</table>
+    <table><tr><th>SERVICE REQUIRED AT</th><td>${value(21)}</td><th>DATE</th><td>${value(36)}</td><th>TIME</th><td>${value(22)}</td></tr>
+    <tr><th>REMARKS</th><td colspan="5">${remarks}</td></tr></table>
+    <table><tr><th colspan="6" class="center">DO NOT WRITE ANYTHING BEYOND THIS POINT (TO BE FILLED OUT BY EAD PERSONNEL ONLY)</th></tr>
+    <tr><th>ASSIGNED EXAMINER</th><td colspan="2"></td><th>APPROVED BY</th><td colspan="2"></td></tr>
+    <tr><td colspan="6"><em>Instructions: Kindly submit this form to your assigned examiner prior to inspection.</em></td></tr>
+    <tr><th>EXAMINED</th><td>Y [ ] N [ ]</td><th>TIME ATTENDED</th><td></td><th>TIME FINISHED</th><td></td></tr>
+    <tr><th>REMARKS</th><td colspan="3"></td><th>SIGNATURE</th><td></td></tr></table>
+    <p class="footer"><strong>EAD-FM-008 Rev. 02</strong> &nbsp; Date Effective: 01 January 2023<br>Privacy Notice: The Authority of the Freeport Area of Bataan (AFAB) ensures that the data gathered in this form are held under strict confidentiality in accordance with the R.A. 10173 otherwise known as the Data Privacy Act of 2012.</p>
+    ${permitRows}</body></html>`;
+  return Utilities.newBlob(html, "text/html", `${fields[2]}.html`)
+    .getAs("application/pdf").setName(`${fields[2]}.pdf`);
+}
+
 function submitPublicRequest_(request) {
   const email = String(request.clientEmail || "").trim();
   if (!Array.isArray(request.fields)) throw new Error("The request form data is invalid.");
@@ -2739,7 +2810,7 @@ function submitPublicRequest_(request) {
     lock.releaseLock();
   }
 
-  let emailSent = true;
+  let emailSent = false;
   const emailBody = [
     "Your examination request has been submitted successfully.",
     "",
@@ -2748,21 +2819,25 @@ function submitPublicRequest_(request) {
     "Permits:",
     ...permits.map(({ number, shipmentType }) => `${number} — ${shipmentType}`),
     "",
+    "The printable examination request is attached as a PDF.",
     "Your request is recorded. No EAD staff approval is required for submission.",
     "Please keep this control number for your records."
   ].join("\n");
   try {
+    const attachment = examinationRequestPdf_(fields, permits);
     MailApp.sendEmail({
       to: email,
       subject: `Examination request received — ${controlNumber}`,
       body: emailBody,
-      name: "EAD Examination Request"
+      name: "EAD Examination Request",
+      attachments: [attachment]
     });
+    emailSent = true;
   } catch (error) {
     emailSent = false;
-    Logger.log(`Request ${controlNumber} was saved, but its confirmation email to ${email} could not be sent: ${error.message}`);
+    Logger.log(`Request ${controlNumber} was saved, but its PDF or confirmation email could not be sent: ${error.message}`);
   }
-  return { submitted: true, controlNumber, emailSent, requestVersion: 7, permitCount: permits.length };
+  return { submitted: true, controlNumber, emailSent, requestVersion: 8, permitCount: permits.length };
 }
 
 function nextExaminationControlNumber_(sheet) {

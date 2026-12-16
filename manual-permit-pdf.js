@@ -12,6 +12,10 @@ async function createManualPermitPdf(type, values) {
   const dollarValues = String(values.itemDollarValues || "").split(";").map((item) => item.trim());
   const pesoValues = String(values.itemPesoValues || "").split(";").map((item) => item.trim());
   const itemCount = Math.max(...lists.map((items) => items.length));
+  const itemColumns = [...lists, dollarValues, pesoValues];
+  if (!itemCount || itemColumns.some((items) => items.length !== itemCount || items.some((item) => !item))) {
+    throw new Error("Complete quantity, description, unit of measure, USD value, and PHP value for every commodity before printing.");
+  }
   const firstPageRows = type === "PBI" ? 7 : 5;
   if (!isBringPermit && itemCount > 10) {
     throw new Error("This form can print at most 10 commodity items. Reduce the number of items before printing.");
@@ -151,11 +155,10 @@ async function createManualPermitPdf(type, values) {
     writeCell(page, lists[1][index], cells[0][0], y, cells[0][1]);
     writeCell(page, lists[0][index], cells[1][0], y, cells[1][1]);
     writeCell(page, lists[2][index], cells[2][0], y, cells[2][1]);
-    if (isBringPermit) {
-      const valueCells = index < firstPageRows ? [[400, 74], [485, 74]] : [[378, 74], [463, 75]];
-      writeCell(page, dollarValues[index], valueCells[0][0], y, valueCells[0][1]);
-      writeCell(page, pesoValues[index], valueCells[1][0], y, valueCells[1][1]);
-    }
+    const valueCells = !isBringPermit ? [[400, 70], [480, 78]]
+      : index < firstPageRows ? [[400, 74], [485, 74]] : [[378, 74], [463, 75]];
+    writeCell(page, dollarValues[index], valueCells[0][0], y, valueCells[0][1]);
+    writeCell(page, pesoValues[index], valueCells[1][0], y, valueCells[1][1]);
   }
   return pdf.save();
 }

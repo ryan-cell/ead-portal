@@ -66,8 +66,8 @@ window.EAD_MANUAL_PERMIT = Object.freeze({
     { name: "documentReferenceNumber", label: "Document reference number", type: "text", required: true },
     { name: "quantity", label: "Quantity", type: "text", required: true },
     { name: "unitOfMeasure", label: "Unit of measure", type: "text", required: true },
-    { name: "itemDollarValues", label: "Item values in dollars (semicolon-separated, in commodity order)", type: "text" },
-    { name: "itemPesoValues", label: "Item values in pesos (semicolon-separated, in commodity order)", type: "text" }
+    { name: "itemDollarValues", label: "Unit / item value in USD (one value per commodity)", type: "text", required: true },
+    { name: "itemPesoValues", label: "Total / item value in PHP (one value per commodity)", type: "text", required: true }
   ],
   staffFields: [
     { name: "dollarValue", label: "Previous application total in dollars", type: "text" },

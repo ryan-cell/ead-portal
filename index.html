@@ -378,6 +378,58 @@
               </button>
             </div>
 
+            <section class="panel dashboard-trucks" aria-labelledby="dashboard-trucks-title">
+              <div class="panel-heading"><div><p class="eyebrow">EXAMINATION REQUESTS</p><h2 id="dashboard-trucks-title">Trucks by shipment and container size</h2></div></div>
+              <div class="dashboard-transport-filters">
+                <label class="dashboard-period"><span>Truck period</span><select id="dashboard-transport-period"><option value="dashboard">Dashboard reporting period</option><option value="all">All time</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="half">Half-year</option><option value="year">Year</option></select></label>
+                <label class="dashboard-period"><span>Date within period</span><input id="dashboard-transport-date" type="date" disabled></label>
+              </div>
+              <p class="dashboard-detail-note" id="dashboard-transport-period-description" aria-live="polite"></p>
+              <div class="dashboard-transport-layout">
+                <div>
+                  <div class="table-wrap">
+                    <table class="dashboard-trucks-table">
+                      <thead><tr><th scope="col">Shipment</th><th scope="col">LCL</th><th scope="col">20 footer</th><th scope="col">40 footer</th><th scope="col">45 footer</th><th scope="col">Total</th></tr></thead>
+                      <tbody id="dashboard-trucks-body"></tbody>
+                    </table>
+                  </div>
+                  <p class="dashboard-detail-note">Examination rows with Completed, Partial Shipments, or Petron Shipments status, by Date Filed. Each control number is counted once per shipment category using only eligible rows; PBI = Farm-in, PBO = Farm-out, and TN = Transfer. Size columns supply counts; a single selected size of 1 uses Number of Trucks when present. Vessels are excluded. A dash means no usable count was reported, not necessarily zero.</p>
+                  <p class="dashboard-detail-note" id="dashboard-trucks-warnings" role="status"></p>
+                </div>
+                <div class="dashboard-transport-chart">
+                  <label class="dashboard-period"><span>Truck pie chart</span><select id="dashboard-trucks-chart-mode"><option value="shipment">By shipment</option><option value="size">By container size</option></select></label>
+                  <div class="pie-layout"><div id="dashboard-trucks-pie" class="status-pie" role="img"></div><div id="dashboard-trucks-legend" class="pie-legend"></div></div>
+                  <p class="dashboard-detail-note">Shares use available truck counts only.</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel dashboard-trucks" aria-labelledby="dashboard-ports-title">
+              <div class="panel-heading"><div><p class="eyebrow">IMPORT AND EXPORT</p><h2 id="dashboard-ports-title">Port of loading / discharge</h2></div></div>
+              <div class="dashboard-transport-filters">
+                <label class="dashboard-period"><span>Port period</span><select id="dashboard-port-period"><option value="truck">Same as truck period</option><option value="all">All time</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="half">Half-year</option><option value="year">Year</option></select></label>
+                <label class="dashboard-period"><span>Port date within period</span><input id="dashboard-port-date" type="date" disabled></label>
+              </div>
+              <p class="dashboard-detail-note" id="dashboard-port-period-description" aria-live="polite"></p>
+              <div class="dashboard-transport-layout">
+                <div>
+                  <div class="table-wrap">
+                    <table class="dashboard-ports-table">
+                      <thead><tr><th scope="col">Port</th><th scope="col">Requests</th><th scope="col">Trucks</th></tr></thead>
+                      <tbody id="dashboard-ports-body"></tbody>
+                    </table>
+                  </div>
+                  <p class="dashboard-detail-note">Counts distinct control numbers per import/export category by Date Filed, using only rows with Completed status. A request in both categories is counted in each. Truck counts exclude vessels and unavailable or conflicting counts; a dash means no usable truck count.</p>
+                  <p class="dashboard-detail-note" id="dashboard-ports-warnings" role="status"></p>
+                </div>
+                <div class="dashboard-transport-chart">
+                  <label class="dashboard-period"><span>Port pie chart</span><select id="dashboard-ports-chart-mode"><option value="requests">Requests by port</option><option value="trucks">Trucks by port</option></select></label>
+                  <div class="pie-layout"><div id="dashboard-ports-pie" class="status-pie" role="img"></div><div id="dashboard-ports-legend" class="pie-legend"></div></div>
+                  <p class="dashboard-detail-note">Shares use available counts only.</p>
+                </div>
+              </div>
+            </section>
+
             <div class="dashboard-detail-grid">
               <section class="panel dashboard-detail">
                 <div class="panel-heading"><div><p class="eyebrow">EXAMINATIONS</p><h2>Examination overview</h2></div><button class="text-button" data-view="examinations" type="button">View records →</button></div>

@@ -195,7 +195,7 @@ function updateConditionalFields() {
 
 if (window.EAD_SHEETS_API_URL) {
   document.querySelector("#request-form-notice").textContent =
-    "Submitting assigns your control number, records your request, and emails you a confirmation. No EAD approval is required.";
+    "Submitting assigns your control number, records your request, and emails you a printable PDF. No EAD approval is required.";
 }
 
 requestForm.addEventListener("submit", async (event) => {
@@ -264,7 +264,8 @@ requestForm.addEventListener("submit", async (event) => {
         permits
       });
       requestForm.elements.namedItem("column2").value = result.controlNumber;
-      const confirmed = result.requestVersion === 7 && result.permitCount === permits.length;
+      const confirmed = [7, 8].includes(result.requestVersion) && result.permitCount === permits.length;
+      const pdfConfirmed = result.requestVersion === 8;
       if (confirmed) {
         document.querySelector("#request-barcode-code").innerHTML = window.EADBarcode.toSvg(result.controlNumber);
         document.querySelector("#request-barcode-reference").textContent = result.controlNumber;
@@ -272,14 +273,18 @@ requestForm.addEventListener("submit", async (event) => {
       }
       requestConfirmation.textContent = !confirmed
         ? `Your request was submitted with control number ${result.controlNumber}, but the server did not confirm all request details. Contact EAD with this number; do not resubmit. An administrator must update the backend.`
+        : !pdfConfirmed
+        ? `Your request was submitted with control number ${result.controlNumber}, but the server did not send a printable PDF. Contact EAD with this number; do not resubmit. An administrator must update the backend.`
         : result.emailSent
-        ? `Your request was submitted successfully. Your control number is ${result.controlNumber}. A confirmation email was sent to ${formData.get("clientEmail")}. No EAD approval is required.`
-        : `Your request was submitted successfully. Your control number is ${result.controlNumber}. However, the confirmation email could not be sent. Please save this control number and contact EAD. No EAD approval is required.`;
+        ? `Your request was submitted successfully. Your control number is ${result.controlNumber}. A printable PDF was emailed to ${formData.get("clientEmail")}. No EAD approval is required.`
+        : `Your request was submitted successfully. Your control number is ${result.controlNumber}. However, the PDF or confirmation email could not be sent. Please save this control number and contact EAD; do not resubmit. No EAD approval is required.`;
       popupMessage = !confirmed
         ? "Your request was submitted, but the server did not confirm all request details. Contact EAD with your control number; do not resubmit."
+        : !pdfConfirmed
+        ? "Your request was submitted, but the server did not send a printable PDF. Contact EAD with your control number; do not resubmit."
         : result.emailSent
-        ? "Your request has been submitted successfully."
-        : "Your request has been submitted successfully, but the confirmation email could not be sent. Please save your control number and contact EAD.";
+        ? "Your request has been submitted successfully and the printable PDF was emailed."
+        : "Your request has been submitted successfully, but the PDF or confirmation email could not be sent. Please save your control number and contact EAD; do not resubmit.";
     } catch (error) {
       requestConfirmation.textContent = `Your request could not be confirmed: ${error.message} If the save was uncertain or timed out, contact EAD before submitting again.`;
     }

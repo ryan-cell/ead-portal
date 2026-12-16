@@ -31,8 +31,8 @@ function createCommodityItemMarkup(itemNumber) {
       <label class="request-field"><span>Commodity description<span class="required-marker" aria-hidden="true">*</span></span><textarea name="commodityDescription" rows="2" required></textarea></label>
       <label class="request-field"><span>Quantity<span class="required-marker" aria-hidden="true">*</span></span><input name="quantity" type="text" required autocomplete="off"></label>
       <label class="request-field"><span>Unit of measure<span class="required-marker" aria-hidden="true">*</span></span><input name="unitOfMeasure" type="text" required autocomplete="off"></label>
-      <label class="request-field"><span>Item value in dollars (enter NCV if not applicable)</span><input name="itemDollarValues" type="text" pattern="[^;]*" title="Do not use semicolons in an item value." autocomplete="off"></label>
-      <label class="request-field"><span>Item value in pesos (enter NCV if not applicable)</span><input name="itemPesoValues" type="text" pattern="[^;]*" title="Do not use semicolons in an item value." autocomplete="off"></label>
+      <label class="request-field"><span>Unit / item value (USD)<span class="required-marker" aria-hidden="true">*</span></span><input name="itemDollarValues" type="text" placeholder="Amount or NCV" pattern="[^;]*" title="Do not use semicolons in an item value." required autocomplete="off"></label>
+      <label class="request-field"><span>Total / item value (PHP)<span class="required-marker" aria-hidden="true">*</span></span><input name="itemPesoValues" type="text" placeholder="Amount or NCV" pattern="[^;]*" title="Do not use semicolons in an item value." required autocomplete="off"></label>
     </div>`;
 }
 
@@ -151,8 +151,9 @@ function createManualPermitRequest(formData) {
     throw new Error("Do not use semicolons in an item value.");
   }
   if (!commodityDescriptions.length ||
-      commodityDescriptions.some((description, index) => !description || !quantities[index] || !unitsOfMeasure[index])) {
-    throw new Error("Complete the description, quantity, and unit of measure for every commodity.");
+      commodityDescriptions.some((description, index) =>
+        !description || !quantities[index] || !unitsOfMeasure[index] || !dollarValues[index] || !pesoValues[index])) {
+    throw new Error("Complete the description, quantity, unit of measure, USD value, and PHP value for every commodity.");
   }
   const record = Object.fromEntries([
     ["clientName", "clientName"],

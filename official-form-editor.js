@@ -138,36 +138,6 @@
     });
   }
 
-  const examinationForm = document.querySelector("#public-examination-form");
-  if (examinationForm) {
-    const paper = makePaper(document.querySelector("#request-fields"), "examination-paper");
-    [
-      ["column0", 680, 201, 192], ["column3", 226, 201, 279],
-      ["column4", 226, 227, 279], ["column5", 680, 227, 192],
-      ["arrivalDepartureTime", 226, 253, 279],
-      ["column21", 226, 476, 228], ["examinationDate", 523, 476, 109], ["column22", 700, 476, 72],
-      ["lclCount", 226, 339, 108], ["20FootCount", 334, 339, 121],
-      ["40FootCount", 455, 339, 122], ["45FootCount", 577, 339, 121],
-      ["documentCount", 698, 339, 176]
-    ].forEach(([name, x, y, w]) => place(paper, examinationForm, name, x, y, w));
-    const shipmentRowTops = new Map([
-      ["IMPORT", 339], ["EXPORT", 361], ["FARM-IN", 386], ["FARM-OUT", 412],
-      ["INTRA ZONESALE/TRANSFER", 440], ["SCRAP/WASTE DISPOSAL", 339]
-    ]);
-    const shipmentTypePriority = ["IMPORT", "EXPORT", "FARM-IN", "FARM-OUT", "INTRA ZONESALE/TRANSFER", "SCRAP/WASTE DISPOSAL"];
-    function updateExaminationShipmentFields() {
-      const selectedTypes = [...examinationForm.querySelectorAll('[name="permitShipmentType"]')].map((select) => select.value);
-      const selectedType = shipmentTypePriority.find((type) => selectedTypes.includes(type));
-      const top = shipmentRowTops.get(selectedType) || shipmentRowTops.get("IMPORT");
-      ["lclCount", "20FootCount", "40FootCount", "45FootCount", "documentCount"].forEach((name) => {
-        examinationForm.elements.namedItem(name).closest("label").style.top = `${top}px`;
-      });
-    }
-    document.querySelector(".truck-count-field").hidden = true;
-    examinationForm.addEventListener("change", updateExaminationShipmentFields);
-    updateExaminationShipmentFields();
-  }
-
   const manualForm = document.querySelector("#manual-permit-client-form");
   if (manualForm) {
     const container = document.querySelector("#manual-permit-client-fields");
