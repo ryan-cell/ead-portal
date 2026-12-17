@@ -143,11 +143,27 @@
     const container = document.querySelector("#manual-permit-client-fields");
     const paper = makePaper(container, "manual-paper");
     const scroll = paper.parentElement;
+    const addPaperItem = container.querySelector("#add-manual-permit-commodity");
+    addPaperItem.className = "manual-permit-paper-add";
+    addPaperItem.textContent = "+";
+    addPaperItem.setAttribute("aria-label", "Add commodity");
+    addPaperItem.title = "Add commodity";
+    paper.append(addPaperItem);
+    const commoditySection = container.querySelector(".manual-permit-commodity-section");
+    const previousValues = commoditySection.querySelector("#manual-permit-previous-values");
+    commoditySection.querySelector("#manual-permit-commodity-heading").textContent = "Continuation items";
+    scroll.before(previousValues);
+    container.querySelectorAll("[data-bring-group]").forEach((group) => group.classList.add("manual-permit-source-choices"));
+    const purpose = manualForm.elements.namedItem("purpose");
+    purpose.closest("label").classList.add("manual-permit-source-choices");
     const itemControls = document.createElement("div");
     itemControls.className = "manual-permit-paper-controls";
-    itemControls.innerHTML = '<button class="button button-outline" type="button">＋ Add commodity</button><span></span>';
+    itemControls.innerHTML = '<label>Commodity to remove <select aria-label="Commodity to remove"></select></label><button class="button button-outline" type="button" data-remove-paper-item>Remove commodity</button><label data-exgp-borrowed hidden><input type="checkbox"> Borrowed (not shown on the official form)</label><span></span>';
     scroll.before(itemControls);
-    const addPaperItem = itemControls.querySelector("button");
+    const removeItemSelect = itemControls.querySelector("select");
+    const removePaperItem = itemControls.querySelector("[data-remove-paper-item]");
+    const borrowedLabel = itemControls.querySelector("[data-exgp-borrowed]");
+    const borrowedInput = borrowedLabel.querySelector("input");
     const itemHelp = itemControls.querySelector("span");
     const previewModal = document.querySelector("#manual-permit-preview-modal");
     const previewReference = document.querySelector("#manual-permit-preview-reference");
@@ -166,8 +182,17 @@
       "Transfer Notification": "TRANSFER NOTIFICATION"
     };
     const itemFields = ["quantity", "commodityDescription", "unitOfMeasure", "itemDollarValues", "itemPesoValues"];
+    const itemHints = ["Quantity *", "Description *", "Unit *", "USD value *", "PHP value *"];
     const commodityRows = () => [...container.querySelectorAll(".manual-permit-commodity-row:not(.manual-permit-attachment-row)")];
     let itemInputs = [];
+    let paperChoices = [];
+    let purposeValidityInput = null;
+    const syncPaperChoices = () => {
+      paperChoices.forEach(({ input, isChecked }) => { input.checked = isChecked(); });
+      borrowedInput.checked = purpose.value === "Borrowed";
+      if (!purpose.disabled) purpose.required = false;
+      if (purposeValidityInput) purposeValidityInput.setCustomValidity(purpose.value ? "" : "Select a purpose.");
+    };
     manualForm.addEventListener("input", (event) => {
       const name = event.target.name;
       if (!itemFields.includes(name)) return;
@@ -176,13 +201,22 @@
       if (input) input.value = event.target.value;
     });
     container.addEventListener("click", (event) => {
-      if (event.target.closest("#add-manual-permit-commodity, [data-remove-commodity]")) updateManualPaper();
+      const addButton = event.target.closest("#add-manual-permit-commodity");
+      if (addButton || event.target.closest("[data-remove-commodity]")) updateManualPaper();
+      if (addButton) {
+        const rows = commodityRows();
+        const lastInputs = itemInputs[rows.length - 1];
+        (lastInputs?.get("quantity") || rows[rows.length - 1].querySelector('[name="quantity"]')).focus();
+      }
     });
-    addPaperItem.addEventListener("click", () => {
-      container.querySelector("#add-manual-permit-commodity").click();
-      const rows = commodityRows();
-      const lastInputs = itemInputs[rows.length - 1];
-      (lastInputs?.get("quantity") || rows[rows.length - 1].querySelector('[name="quantity"]')).focus();
+    removePaperItem.addEventListener("click", () => {
+      const row = commodityRows()[Number(removeItemSelect.value)];
+      if (row) row.querySelector("[data-remove-commodity]").click();
+      removeItemSelect.focus();
+    });
+    borrowedInput.addEventListener("change", () => {
+      purpose.value = borrowedInput.checked ? "Borrowed" : "";
+      purpose.dispatchEvent(new Event("change", { bubbles: true }));
     });
     function updateManualPaper() {
       const type = manualForm.elements.namedItem("permitType").value;
@@ -211,6 +245,8 @@
         if (position) {
           paper.append(label);
           label.classList.add("official-paper-field");
+          const input = label.querySelector("input");
+          if (input && input.type !== "date") input.placeholder = label.querySelector("span").textContent.trim();
           Object.assign(label.style, { left: `${position[0]}px`, top: `${position[1]}px`, width: `${position[2]}px`, height: "23px" });
         } else {
           container.append(label);
@@ -220,9 +256,36 @@
       });
       const itemLayout = bring
         ? [[48, 214, 91], [140, 214, 330], [472, 214, 140], [614, 214, 128], [745, 214, 130]]
-        : [[44, type === "EXGP" ? 463 : 467, 95], [253, type === "EXGP" ? 463 : 467, 265], [141, type === "EXGP" ? 463 : 467, 109], null, null];
+        : [[44, type === "EXGP" ? 463 : 467, 95], [253, type === "EXGP" ? 463 : 467, 265], [141, type === "EXGP" ? 463 : 467, 109], [523, type === "EXGP" ? 463 : 467, 166], [695, type === "EXGP" ? 463 : 467, 185]];
       const pageRows = type === "PBI" ? 7 : type === "PBO" ? 5 : 10;
       const rows = commodityRows();
+      const selectedItem = removeItemSelect.value;
+      removeItemSelect.replaceChildren(...rows.map((row, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = `Commodity ${index + 1}`;
+        return option;
+      }));
+      if (selectedItem !== "" && Number(selectedItem) < rows.length) removeItemSelect.value = selectedItem;
+      removeItemSelect.disabled = rows.length <= 1;
+      removePaperItem.disabled = rows.length <= 1;
+      commoditySection.hidden = rows.length <= pageRows;
+      rows.forEach((row, rowIndex) => {
+        const onPaper = rowIndex < pageRows;
+        row.hidden = onPaper;
+        itemFields.forEach((name) => {
+          const source = row.querySelector(`[name="${name}"]`);
+          source.required = !onPaper;
+          if (source.dataset.paperPattern === undefined && source.hasAttribute("pattern")) {
+            source.dataset.paperPattern = source.getAttribute("pattern");
+          }
+          if (source.dataset.paperPattern !== undefined) {
+            if (onPaper) source.removeAttribute("pattern");
+            else source.setAttribute("pattern", source.dataset.paperPattern);
+          }
+        });
+      });
+      addPaperItem.style.top = `${itemLayout[4][1] + Math.min(rows.length - 1, pageRows - 1) * (bring ? 29.3 : 28)}px`;
       itemInputs.forEach((inputs) => inputs.forEach((input) => input.closest("label").remove()));
       itemInputs = rows.slice(0, pageRows).map((row, rowIndex) => {
         const inputs = new Map();
@@ -235,6 +298,12 @@
           label.className = "official-paper-field";
           input.type = "text";
           input.value = source.value;
+          input.placeholder = itemHints[index];
+          input.required = true;
+          if (source.dataset.paperPattern !== undefined) {
+            input.setAttribute("pattern", source.dataset.paperPattern);
+            input.title = source.title;
+          }
           input.setAttribute("aria-label", `Commodity ${rowIndex + 1} ${source.closest("label").querySelector("span").textContent.replace("*", "").trim()}`);
           Object.assign(label.style, { left: `${position[0]}px`, top: `${position[1] + rowIndex * (bring ? 29.3 : 28)}px`, width: `${position[2]}px`, height: "23px" });
           input.addEventListener("input", () => {
@@ -248,9 +317,79 @@
         return inputs;
       });
       itemHelp.textContent = rows.length > pageRows
-        ? `Additional commodities are editable below the form${bring ? " and print on continuation pages" : "; this form prints at most 10 items"}.`
-        : "Additional commodity details and removal controls are below the form.";
+        ? `Additional commodities are editable in the continuation section${bring ? " and print on continuation pages" : "; this form prints at most 10 items"}.`
+        : "Use + beside the item value to add a commodity.";
+      paper.querySelectorAll(".manual-paper-choice").forEach((label) => label.remove());
+      paperChoices = [];
+      purposeValidityInput = null;
+      borrowedLabel.hidden = type !== "EXGP";
+      const addChoice = (text, left, top, isChecked, onChange) => {
+        const label = document.createElement("label");
+        label.className = "official-paper-check manual-paper-choice";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = isChecked();
+        input.setAttribute("aria-label", text);
+        input.addEventListener("change", () => onChange(input.checked));
+        label.style.left = `${left}px`;
+        label.style.top = `${top}px`;
+        label.append(input);
+        paper.append(label);
+        paperChoices.push({ input, isChecked });
+        return input;
+      };
+      if (bring) {
+        const classificationTop = type === "PBI" ? 474 : 415;
+        const choices = [
+          ["bringClassification", "Foreign: Exempt from duties and taxes", 313, classificationTop],
+          ["bringClassification", "Foreign: Taxes/Duties Paid", 598, classificationTop],
+          ["bringClassification", "Domestic: VAT Exempt / VAT zero rated", 313, classificationTop + 27],
+          ["bringClassification", "Domestic: Taxes/Duties Paid", 598, classificationTop + 27]
+        ];
+        const purposes = type === "PBI" ? [
+          ["Retail", 58, 712], ["Wholesale", 58, 737], ["Both", 58, 761],
+          ["Raw materials for manufacturing", 313, 691], ["Office equipment", 313, 716],
+          ["Production equipment", 313, 740], ["For consumption", 313, 782],
+          ["For subsequent export", 569, 671], ["Sub-con", 569, 696],
+          ["Return from TTCBW under PBO number", 569, 720],
+          ["Return from TTNCBW under PBO number", 569, 762], ["Others", 569, 804]
+        ] : [
+          ["Local sales", 58, 612], ["Constructive export", 58, 637],
+          ["Scrap waste", 58, 661], ["Hazardous", 58, 686],
+          ["Non-hazardous", 58, 710], ["Return to source", 58, 735],
+          ["Sub-con completed", 58, 759], ["Defective items", 58, 784],
+          ["Return equipment", 58, 808], ["Temporary transfer to CBW", 473, 612],
+          ["Temporary transfer to non-CBW", 473, 637], ["Others", 473, 661]
+        ];
+        purposes.forEach(([value, left, top]) => choices.push(["bringPurposes", value, left, top]));
+        choices.forEach(([name, value, left, top]) => {
+          const source = [...manualForm.querySelectorAll(`input[name="${name}"]`)]
+            .find((input) => input.value === value && !input.disabled);
+          if (!source) throw new Error(`Missing manual permit choice: ${value}`);
+          addChoice(value, left, top, () => source.checked, (checked) => {
+            source.checked = checked;
+            source.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+        });
+      } else {
+        const options = type === "Transfer Notification"
+          ? [["Intrazone Sale", 843], ["Intrazone Transfer", 858], ["Warehousing", 873], ["Sub-contracting", 888], ["Other", 903]]
+          : type === "EXGP"
+            ? [["Return", 997], ["Trading", 1011], ["Consumption", 1025], ["Whole Sale", 1040], ["Other", 1054]]
+            : [["Borrowed", 985], ["Trading", 1000], ["Consumption", 1014], ["Whole Sale", 1028], ["Other", 1042]];
+        options.forEach(([value, top], index) => {
+          const input = addChoice(value, 70, top, () => purpose.value === value, (checked) => {
+            purpose.value = checked ? value : "";
+            purpose.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          if (index === 0) purposeValidityInput = input;
+        });
+      }
+      syncPaperChoices();
     }
+    manualForm.addEventListener("change", (event) => {
+      if (["bringClassification", "bringPurposes", "purpose"].includes(event.target.name)) syncPaperChoices();
+    });
     function openManualPermitPreview() {
       updateManualPaper();
       const type = manualForm.elements.namedItem("permitType").value;

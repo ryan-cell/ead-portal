@@ -2,7 +2,7 @@
 
 A responsive portal for examination and weighbridge records, user administration, and public examination requests. The static-site preview still works without a backend; connecting it to shared Google Sheets requires the Apps Script setup below.
 
-The examination request page uses regular form fields and captures arrival/departure time, truck counts by type, document count, and service date. The manual permit and scrap trader client pages display editable fields over their official form templates. Manual permit commodities can be added above the template and edited in its available rows or in the details below; additional PBI/PBO commodities print on continuation pages. Other details and attachments remain in the sections below. Select the manual permit type to show its corresponding template; handwritten signatures and staff-only decisions are not captured by these overlays.
+The examination request page uses regular form fields and captures arrival/departure time, truck counts by type, document count, and service date. The manual permit and scrap trader client pages display editable fields over their official form templates. Use the + beside the item value to add manual permit commodities; extra items appear in the continuation section, and additional PBI/PBO commodities print on continuation pages. Other details and attachments remain in the sections below. The EXGP Borrowed purpose is offered above the template because it has no checkbox on the official form and is not printed. Select the manual permit type to show its corresponding template; handwritten signatures and staff-only decisions are not captured by these overlays.
 
 The public header's **SERVICES**, **SYSTEMS**, and **FORMS** dropdowns contain the EAD resource links and issuances.
 
@@ -45,6 +45,8 @@ Refreshing the same tab restores the signed-in staff view; signing out clears it
 ## Portal features
 
 On the client manual-permit page, select a permit button to open its official form. Enter the blue fields and complete the additional application details and attachments in the same dialog; **Download filled PDF** prepares the official printable PDF without submitting the application.
+
+Commodity values are editable in the on-screen form. PBI/PBO classification and purpose choices and gate-pass/transfer purpose choices can also be selected on the form. Gate-pass and transfer PDF unit and total columns still use the existing USD and PHP item fields respectively; they are not independent unit and total values. Back-load, attachment, and transfer-type boxes are not editable on the form.
 
 The staff dashboard summarizes examination rows and unique requests, manual-permit statuses and types, and weighbridge slips and net cargo. Its independent period filter defaults to All time and applies to the summaries, charts, and recent dated records. All-time totals include records with missing dates; the activity chart and recent-record list cannot place them and exclude them. Filtered periods exclude invalid or missing dates and report their counts. Status counts are examination rows, not unique requests; net cargo excludes blank or non-numeric weights. In preview, data comes from snapshots and browser-local records; connected figures use the data loaded from Google Sheets at sign-in and local updates, not a live feed.
 
