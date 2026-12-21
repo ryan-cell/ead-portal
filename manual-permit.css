@@ -42,6 +42,7 @@ dialog.manual-permit-preview-modal { width: min(100% - 28px, 1000px); max-width:
 }
 
 @media (max-width: 600px) {
+  .manual-permit-preview-modal .modal-heading, .manual-permit-preview-modal .print-request-buttons { flex-wrap: wrap; }
   .manual-permit-client-fields .manual-permit-wide-field { grid-column: auto; }
   .manual-permit-commodity-row, .manual-permit-attachment-row { grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .manual-permit-commodity-row-heading { grid-column: auto; }

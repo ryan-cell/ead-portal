@@ -397,15 +397,24 @@ html.restoring-staff-session #session-restore { display: grid !important; }
 .profile-menu-wrap { position: relative; }
 .user-chip { display: flex; align-items: center; gap: 9px; padding: 0 0 0 17px; border: 0; border-left: 1px solid #edf0f4; background: transparent; text-align: left; }
 .user-chip:focus-visible { outline: 2px solid #83a0ef; outline-offset: 3px; }
-.avatar { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 50%; background: #e9eeff; color: #4e70ce; font-size: 11px; font-weight: 700; }
+.avatar { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 50%; background: #e9eeff; background-position: center; background-size: cover; color: #4e70ce; font-size: 11px; font-weight: 700; }
+.avatar.has-profile-image { color: transparent; }
 .user-meta { display: grid; gap: 3px; }
 .user-meta strong { color: #344158; font-size: 11px; }
 .user-meta span { color: #9aa4b5; font-size: 10px; }
 .chevron { color: #9ca6b5; font-size: 15px; }
-.profile-menu { position: absolute; z-index: 15; top: calc(100% + 10px); right: 0; width: 205px; padding: 6px; border: 1px solid #e8edf2; border-radius: 9px; background: #fff; box-shadow: 0 14px 35px rgba(18,30,52,.16); }
-.profile-menu > button { width: 100%; padding: 10px 11px; border: 0; border-radius: 6px; background: transparent; color: #46536a; font-size: 12px; text-align: left; }
+.profile-menu { position: absolute; z-index: 15; top: calc(100% + 10px); right: 0; width: 248px; padding: 7px; border: 1px solid #e8edf2; border-radius: 11px; background: #fff; box-shadow: 0 18px 45px rgba(18,30,52,.18); }
+.profile-menu-summary { display: flex; align-items: center; gap: 10px; margin: 0 2px 7px; padding: 10px 9px 12px; border-bottom: 1px solid #edf0f5; }
+.profile-menu-summary > span:last-child { min-width: 0; display: grid; gap: 3px; }
+.profile-menu-summary strong { overflow: hidden; color: #344158; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.profile-menu-summary small { color: #8793a5; font-size: 10px; }
+.profile-menu-avatar { width: 38px; height: 38px; flex: 0 0 auto; font-size: 12px; }
+.profile-menu > button { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: #46536a; font-size: 12px; text-align: left; }
 .profile-menu > button:hover, .profile-menu > button:focus-visible { outline: 0; background: #f3f6fc; color: #315dc9; }
-.profile-menu > button:last-child { margin-top: 5px; border-top: 1px solid #edf0f5; border-radius: 0 0 6px 6px; color: #b94a53; }
+.profile-menu-icon { width: 24px; height: 24px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 6px; background: #f1f4fa; color: #6f7e96; font-size: 12px; }
+.profile-menu > button:hover .profile-menu-icon { background: #e8effd; color: #315dc9; }
+.profile-menu > button.profile-menu-signout { margin-top: 6px; border-top: 1px solid #edf0f5; border-radius: 0 0 7px 7px; color: #b94a53; }
+.profile-menu > button.profile-menu-signout .profile-menu-icon { background: #fff1ef; color: #b94a53; }
 .user-row-action { min-height: 28px; padding: 0 9px; font-size: 10px; }
 .user-row-actions { display: flex; align-items: center; gap: 6px; }
 .content { max-width: 1440px; margin: 0 auto; padding: 34px; }
@@ -759,7 +768,11 @@ tbody tr:hover { background: var(--table-hover); }
 .examination-modal { width: min(100%, 1180px); max-height: min(92vh, 1000px); display: flex; flex-direction: column; }
 .examination-modal .modal-heading { flex: 0 0 auto; margin-bottom: 14px; }
 .modal.examination-modal form { min-height: 0; display: flex; flex-direction: column; }
-.modal.examination-modal .examination-fields { min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; overflow-y: auto; padding: 2px 6px 0 0; }
+.modal.examination-modal .examination-fields { min-height: 0; overflow-y: auto; padding: 2px 6px 0 0; }
+.examination-record-section { min-width: 0; margin: 0 0 14px; padding: 10px 12px 6px; border: 1px solid var(--line); border-radius: 8px; }
+.examination-record-section > legend { padding: 0 5px; color: var(--ink); font-size: 13px; font-weight: 700; }
+.examination-record-section > p { margin: 0 0 10px; color: var(--muted); font-size: 10px; }
+.modal.examination-modal .examination-record-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 12px; }
 .examination-request-scan-modal { width: min(100%, 540px); }
 .examination-request-video { width: 100%; max-height: 48vh; margin: 8px 0; border-radius: 8px; background: #101b32; object-fit: cover; }
 .examination-request-scan-status { min-height: 18px; margin: 8px 0; color: var(--muted); font-size: 12px; }
@@ -788,11 +801,13 @@ tbody tr:hover { background: var(--table-hover); }
   .examination-request-reference-form .button { width: 100%; }
   .examination-request-actions .button { min-width: 0; flex: 1; }
 }
-.modal.examination-modal .examination-fields > .field { grid-column: auto; }
+.modal.examination-modal .examination-record-grid > .field { grid-column: auto; }
 .examination-fields .field { min-width: 0; gap: 5px; margin-bottom: 6px; }
 .examination-fields .field[hidden] { display: none; }
 .examination-fields .field input, .examination-fields .field select, .examination-fields .field textarea { width: 100%; min-width: 0; min-height: 37px; padding: 8px 9px; border: 1px solid #e1e6ef; border-radius: 6px; outline: 0; color: var(--ink); font-size: 11px; font-weight: 400; }
 .examination-fields .field input, .examination-fields .field select { height: 39px; }
+.examination-fields .examination-tagged-date-field input[type="checkbox"] { width: auto; height: auto; min-height: 0; }
+.examination-tagged-date-field label[hidden] { display: none; }
 .examination-fields .field input[readonly] { background: #f5f7fb; }
 .examination-fields .field small { color: #78849a; font-size: 11px; }
 .examination-required { color: #bd3744; }
@@ -801,7 +816,6 @@ tbody tr:hover { background: var(--table-hover); }
 .examination-radio-field div { min-height: 37px; display: flex; align-items: center; gap: 18px; }
 .examination-radio-field label { display: inline-flex; align-items: center; gap: 5px; }
 .examination-radio-field input { width: auto; min-height: 0; accent-color: #4774e8; }
-.examination-staff-heading { grid-column: 1 / -1; margin: 6px 0; color: #435067; font-size: 13px; }
 .examination-fields textarea { resize: vertical; }
 .examination-fields input:focus, .examination-fields textarea:focus { border-color: #83a0ef; box-shadow: 0 0 0 3px rgba(71, 116, 232, .1); }
 .examination-note { margin: 0 0 12px; text-align: left; }
@@ -1066,6 +1080,12 @@ tbody tr:hover { background: var(--table-hover); }
 .print-request-modal { width: min(100%, 980px); max-height: 92vh; overflow-y: auto; }
 .print-request-controls { align-items: center; gap: 12px; }
 .print-request-buttons { display: flex; align-items: center; gap: 9px; }
+@media (max-width: 760px) {
+  .print-request-controls { align-items: stretch; flex-direction: column; }
+  .print-request-buttons { width: 100%; flex-wrap: wrap; }
+  .print-request-buttons .button { flex: 1 1 130px; }
+  .print-request-buttons .icon-button { flex: 0 0 34px; }
+}
 .print-request-fields { display: grid; gap: 18px; }
 .weigh-slip-print-fields { display: grid; gap: 10px; overflow-x: auto; }
 .weigh-slip-copy { box-sizing: border-box; width: 190mm; min-height: 120mm; margin: 0 auto; padding: 5mm 7mm; border: 1px solid #333; background: #fff; color: #111; font: 10pt/1.3 Arial, sans-serif; }
@@ -1084,6 +1104,14 @@ tbody tr:hover { background: var(--table-hover); }
 .weigh-slip-details { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 8mm; margin-top: 2mm; }
 .weigh-slip-signatures { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 8mm; margin-top: 4mm; }
 .weigh-slip-signatures small { display: block; text-align: center; font-size: 7pt; }
+.weigh-slip-signatures > div { position: relative; }
+.weigh-slip-audit-stamp { display: flex; align-items: center; gap: 4mm; min-height: 9mm; margin-top: 2mm; padding-top: 1mm; border-top: 1px solid #bbb; }
+.weigh-slip-audit-stamp > strong { flex: 0 0 auto; font-size: 7pt; }
+.document-signature-mark { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 90px; max-width: 175px; color: #17243b; font-size: 8px; line-height: 1.25; text-align: center; }
+.document-signature-mark img { width: min(100%, 130px); height: 32px; object-fit: contain; }
+.document-signature-mark span { max-width: 100%; overflow-wrap: anywhere; }
+.request-print-signature-mark { min-height: 42px; }
+.request-print-signature-mark img { height: 28px; }
 .weigh-slip-validity { margin: 3mm 0; font-size: 8pt; }
 .weigh-slip-privacy { margin: 0; font-size: 7pt; }
 .weigh-slip-copy footer { margin-top: 2mm; text-align: right; font-size: 7pt; }
@@ -1184,6 +1212,29 @@ tbody tr:hover { background: var(--table-hover); }
 .account-details > div { padding: 11px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); }
 .account-details dt { margin-bottom: 5px; color: var(--muted); font-size: 10px; font-weight: 600; }
 .account-details dd { margin: 0; color: var(--ink); font-size: 13px; overflow-wrap: anywhere; }
+.account-profile-head { display: flex; align-items: center; gap: 11px; margin: -3px 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: linear-gradient(135deg, #f7f9fe, #eef3ff); }
+.account-avatar { width: 46px; height: 46px; flex: 0 0 auto; font-size: 14px; }
+.account-profile-head > div { min-width: 0; display: grid; gap: 4px; }
+.account-profile-head strong { overflow: hidden; color: var(--ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.account-profile-head div span { color: var(--muted); font-size: 10px; }
+.account-status-badge { margin-left: auto; padding: 5px 8px; border-radius: 12px; background: #dff2e5; color: #2c7a48; font-size: 9px; font-weight: 700; }
+.account-status-badge.is-inactive { background: #fbe8e5; color: #a84c43; }
+.profile-assets { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; align-items: start; }
+#profile-edit-modal .modal { max-height: calc(100vh - 36px); overflow-y: auto; }
+.profile-photo-preview-wrap { min-height: 100px; display: grid; justify-items: center; align-content: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.profile-photo-preview { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.profile-photo-placeholder { color: var(--muted); font-size: 10px; text-align: center; }
+.profile-photo-preview-wrap .text-button, .profile-signature-actions .text-button { font-size: 10px; }
+.profile-signature-field { grid-column: 1 / -1; }
+.profile-signature-field canvas { width: 100%; height: auto; aspect-ratio: 10 / 3; border: 1px solid var(--line); border-radius: 7px; background-color: #fff; background-image: linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%), linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; cursor: crosshair; touch-action: none; }
+.profile-signature-actions { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.profile-signature-actions small { color: var(--muted); font-size: 10px; line-height: 1.5; }
+.sign-out-modal { width: min(100%, 390px); display: grid; grid-template-columns: 42px 1fr; gap: 12px; align-items: start; }
+.sign-out-modal-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: #fff0ed; color: #b94a53; font-size: 18px; }
+.sign-out-modal-copy .eyebrow { margin: 2px 0 5px; }
+.sign-out-modal-copy h2 { margin: 0; color: var(--ink); font: 700 18px Manrope, sans-serif; letter-spacing: -.03em; }
+.sign-out-modal-copy > p:last-child { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.sign-out-modal .modal-actions { grid-column: 1 / -1; margin-top: 5px; }
 .account-note { margin-bottom: 14px; text-align: left; }
 .account-modal .modal-actions { margin-top: 14px; }
 .toast { position: fixed; z-index: 30; right: 24px; bottom: 24px; max-width: min(380px, calc(100vw - 32px)); padding: 12px 16px; border: 1px solid #e7ebf2; border-radius: 8px; background: #17243b; box-shadow: 0 8px 25px rgba(14, 28, 52, .2); color: white; font-size: 12px; line-height: 1.5; opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .2s, transform .2s; }
@@ -1203,11 +1254,11 @@ tbody tr:hover { background: var(--table-hover); }
   .public-hero { gap: 30px; padding-right: 42px; padding-left: 42px; }
 }
 @media (max-width: 1000px) {
-  .modal.examination-modal .examination-fields, .manual-permit-staff-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .modal.examination-modal .examination-record-grid, .manual-permit-staff-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   .modal.weighbridge-modal .weighbridge-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .modal.examination-modal .examination-fields, .manual-permit-staff-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modal.examination-modal .examination-record-grid, .manual-permit-staff-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .manual-permit-staff-fields [data-bring-purpose-type]:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .public-site .public-header { flex-wrap: wrap; gap: 4px; padding: 8px 10px; }
   .public-nav { width: 100%; justify-content: space-between; gap: 2px; }
@@ -1267,7 +1318,7 @@ tbody tr:hover { background: var(--table-hover); }
   .dashboard-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .monthly-stat-quantity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .monthly-stat-quantity .button { grid-column: 1 / -1; justify-self: start; }
-  .modal.examination-modal .examination-fields, .manual-permit-staff-fields { grid-template-columns: minmax(0, 1fr); }
+  .modal.examination-modal .examination-record-grid, .manual-permit-staff-fields { grid-template-columns: minmax(0, 1fr); }
   .modal.manual-permit-modal .manual-permit-staff-fields > .field.manual-permit-wide-field { grid-column: auto; }
   .manual-permit-staff-fields .manual-permit-documents { grid-template-columns: minmax(0, 1fr); }
   .manual-permit-staff-fields .manual-permit-bring-group, .manual-permit-staff-fields [data-bring-purpose-type]:not([hidden]) { grid-template-columns: minmax(0, 1fr); }

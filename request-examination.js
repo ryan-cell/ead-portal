@@ -57,8 +57,7 @@ function renderRequestForm() {
   );
   const documentCountField = createField(
     "Number of documents",
-    '<input name="documentCount" type="number" min="1" step="1" inputmode="numeric" required>',
-    true
+    '<input name="documentCount" type="number" readonly aria-describedby="document-count-note"><small id="document-count-note">Calculated from entered permit numbers.</small>'
   );
   const fieldOrder = window.EAD_EXAMINATION_FORM.fieldOrder(requestHeaders);
   const recordFields = fieldOrder.map((index) => {
@@ -90,7 +89,7 @@ function renderRequestForm() {
     } else if (index === 10) {
       return createYesNoField(fieldName, "Partial transaction");
     } else if (index === 12) {
-      return `<label class="request-field" id="request-port-field" hidden><span>Port of loading<span class="required-marker" aria-hidden="true">*</span></span>${createSelect(fieldName, "Select port", ports, true)}</label><label class="request-field" id="other-port-field" hidden><span>Other port<span class="required-marker" aria-hidden="true">*</span></span><input name="otherPort" type="text" autocomplete="off"></label>`;
+      return `<label class="request-field" id="request-port-field" hidden><span>Port of loading/discharge<span class="required-marker" aria-hidden="true">*</span></span>${createSelect(fieldName, "Select port", ports, true)}</label><label class="request-field" id="other-port-field" hidden><span>Other port<span class="required-marker" aria-hidden="true">*</span></span><input name="otherPort" type="text" autocomplete="off"></label>`;
     } else if (index === 13) {
       return `<label class="request-field" id="transhipment-field" hidden><span>Transhipment number<span class="required-marker" aria-hidden="true">*</span></span><input name="${fieldName}" type="text" autocomplete="off"></label>`;
     } else if (index === 14) {
@@ -98,9 +97,9 @@ function renderRequestForm() {
     } else if (index === 19) {
       return createField("Vessel name (if applicable)", `<input name="${fieldName}" type="text" autocomplete="off">`);
     } else if (index === 20) {
-      return `<input name="${fieldName}" type="hidden">`;
+      return createField("Total number of trucks", `<input name="${fieldName}" type="number" readonly>`);
     } else if (index === 21) {
-      return `${createField("Service required at", createSelect(fieldName, "Select service location", serviceLocations, true), true)}<label class="request-field" id="other-service-field" hidden><span>Other service location<span class="required-marker" aria-hidden="true">*</span></span><input name="otherService" type="text" autocomplete="off"></label>${createField("Date", '<input name="examinationDate" type="date" required autocomplete="off">', true)}`;
+      return `${createField("Service required at", createSelect(fieldName, "Select service location", serviceLocations.filter((location) => location !== "Other"), true), true)}${createField("Date", '<input name="examinationDate" type="date" required autocomplete="off">', true)}`;
     } else if (index === 22) {
       control = `<input name="${fieldName}" type="text" placeholder="e.g. 1:30 PM" autocomplete="off" required>`;
       required = true;
@@ -111,9 +110,19 @@ function renderRequestForm() {
 
     const note = index === 2 ? '<small id="control-number-note">Assigned automatically when you submit.</small>' : "";
     return `${createField(fieldLabel, control, required)}${note}`;
-  }).join("");
+  });
 
-  requestFieldContainer.innerHTML = `${emailField}${arrivalField}${documentCountField}${recordFields}`;
+  const clientFieldIndexes = new Set([0, 1, 3, 4, 5, 6]);
+  const documentFieldIndexes = [9, 7, 10, 11, 14, 20, 19, 12, 13];
+  const clientRecordFields = recordFields.filter((_, position) => clientFieldIndexes.has(fieldOrder[position])).join("");
+  const documentRecordFields = documentFieldIndexes.map((index) =>
+    `${index === 11 ? documentCountField : ""}${recordFields[fieldOrder.indexOf(index)]}`
+  ).join("");
+  const otherRecordFields = recordFields.filter((_, position) =>
+    ![2, 21, 22].includes(fieldOrder[position]) && !clientFieldIndexes.has(fieldOrder[position]) && !documentFieldIndexes.includes(fieldOrder[position])
+  ).join("");
+  const serviceFields = `${recordFields[fieldOrder.indexOf(21)]}${recordFields[fieldOrder.indexOf(22)]}`;
+  requestFieldContainer.innerHTML = `<div class="request-control-number">${recordFields[fieldOrder.indexOf(2)]}</div><fieldset class="examination-section examination-client-section"><legend>Client and filing details</legend><div class="request-fields">${emailField}${arrivalField}${clientRecordFields}</div></fieldset><fieldset class="examination-section examination-document-section"><legend>Document details</legend><div class="request-fields">${documentRecordFields}</div></fieldset>${otherRecordFields}<div class="examination-service-fields">${serviceFields}</div>`;
   addPermitNumber();
   updateFiledDateTime();
   updateTruckCounts();
@@ -141,6 +150,7 @@ function updatePermitNumberRows() {
 function validatePermitNumbers() {
   const rows = [...document.querySelectorAll(".permit-number-row")];
   const numbers = rows.map((row) => row.querySelector("input").value.trim().toUpperCase());
+  requestForm.elements.namedItem("documentCount").value = String(numbers.filter(Boolean).length);
   rows.forEach((row, index) => {
     const input = row.querySelector("input");
     const type = row.querySelector("select").value;
@@ -166,7 +176,7 @@ function updateTruckCounts() {
   }, 0);
   const vesselName = requestForm.elements.namedItem("column19")?.value.trim();
   const totalField = requestForm.elements.namedItem("column20");
-  if (totalField) totalField.value = total ? String(total) : "";
+  if (totalField) totalField.value = String(total);
   names.forEach((name) => {
     const input = requestForm.elements.namedItem(name);
     if (input) input.setCustomValidity(total === 0 && !vesselName ? "Enter at least one truck count or a vessel name." : "");
@@ -179,12 +189,10 @@ function updateConditionalFields() {
   const showPort = [...requestForm.querySelectorAll('[name="permitShipmentType"]')]
     .some((select) => window.EAD_EXAMINATION_FORM.requiresPort(select.value));
   const otherPort = requestForm.elements.namedItem("otherPort");
-  const otherService = requestForm.elements.namedItem("otherService");
   const transhipment = requestForm.elements.namedItem("column13");
   const showOtherPort = showPort && port === "Other";
-  const showOtherService = requestForm.elements.namedItem("column21").value === "Other";
   const showTranshipment = showPort && (showOtherPort ? otherPort.value.trim().toUpperCase() : port) === "SUBIC";
-  [[portField, "request-port-field", showPort], [otherPort, "other-port-field", showOtherPort], [otherService, "other-service-field", showOtherService],
+  [[portField, "request-port-field", showPort], [otherPort, "other-port-field", showOtherPort],
     [transhipment, "transhipment-field", showTranshipment]
   ].forEach(([input, id, visible]) => {
     document.getElementById(id).hidden = !visible;
@@ -245,7 +253,6 @@ requestForm.addEventListener("submit", async (event) => {
       fields[8] = permits[0].shipmentType;
       fields[9] = permits[0].number;
       fields[12] = fields[12] === "Other" ? String(formData.get("otherPort") ?? "").trim() : fields[12];
-      fields[21] = fields[21] === "Other" ? String(formData.get("otherService") ?? "").trim() : fields[21];
       fields[14] = String(formData.get("lclCount") ?? "").trim();
       fields[15] = String(formData.get("20FootCount") ?? "").trim();
       fields[16] = String(formData.get("40FootCount") ?? "").trim();

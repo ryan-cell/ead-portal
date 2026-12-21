@@ -1,4 +1,4 @@
-async function createManualPermitPdf(type, values) {
+async function createManualPermitPdf(type, values, signature = null) {
   const isBringPermit = type === "PBI" || type === "PBO";
   const template = type === "PBI" ? window.EAD_PBI_TEMPLATE_BASE64 : window.EAD_MANUAL_PERMIT_TEMPLATES?.[type];
   if (!template) throw new Error(`The bundled ${type} template could not be loaded.`);
@@ -159,6 +159,28 @@ async function createManualPermitPdf(type, values) {
       : index < firstPageRows ? [[400, 74], [485, 74]] : [[378, 74], [463, 75]];
     writeCell(page, dollarValues[index], valueCells[0][0], y, valueCells[0][1]);
     writeCell(page, pesoValues[index], valueCells[1][0], y, valueCells[1][1]);
+  }
+  if (signature) {
+    const signatureBytes = Uint8Array.from(
+      atob(signature.signatureData.replace(/^data:image\/png;base64,/, "")),
+      (character) => character.charCodeAt(0)
+    );
+    const image = await pdf.embedPng(signatureBytes);
+    const locations = {
+      PBI: [200, 247, 88, 24, 200, 241],
+      PBO: [200, 246, 88, 24, 200, 240],
+      ENGP: [302, 104, 88, 24, 302, 98],
+      EXGP: [302, 97, 88, 24, 302, 91],
+      "Transfer Notification": [211, 131, 88, 24, 211, 125]
+    };
+    const [x, y, width, height, textX, textY] = locations[type];
+    pages[0].drawImage(image, { x, y, width, height });
+    const signedAt = new Date(signature.signedAt);
+    const timestamp = Number.isNaN(signedAt.getTime())
+      ? signature.signedAt
+      : signedAt.toLocaleString("en-PH", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    writeCell(pages[0], `E-signed by ${signature.signerName}`, textX, textY, 170, 6);
+    writeCell(pages[0], timestamp, textX, textY - 6, 170, 6);
   }
   return pdf.save();
 }

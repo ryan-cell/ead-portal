@@ -18,7 +18,9 @@ const PORTAL_TABS = {
   wasteDisposal: "Scrap and Waste Disposal",
   examinerSchedules: "Examiner Area Assignment",
   monthlyStatistics: "Monthly Statistical Reports",
-  clientFaqs: "Client FAQ"
+  clientFaqs: "Client FAQ",
+  profileAssets: "Portal Profile Assets",
+  signatureAudit: "Portal Signature Audit"
 };
 
 const USER_HEADERS = [
@@ -150,6 +152,12 @@ const EXAMINER_SCHEDULE_AREAS = [
 ];
 const MONTHLY_STAT_HEADERS = ["Month", "Report JSON", "Revision", "Updated At", "Updated By"];
 const CLIENT_FAQ_HEADERS = ["FAQ ID", "FAQ JSON", "Revision", "Updated At", "Updated By"];
+const PROFILE_ASSET_HEADERS = ["User ID", "Photo Data URL", "Signature Data URL", "Updated At"];
+const SIGNATURE_AUDIT_HEADERS = [
+  "Signed At", "User ID", "Signer Name", "Signer Position", "Document Type",
+  "Record ID", "Document Reference", "Record Revision SHA-256", "Signature SHA-256",
+  "Signature Data URL"
+];
 const CLIENT_FAQ_CATEGORIES = ["services", "policies", "updates"];
 const MONTHLY_STAT_CATEGORIES = ["Import", "Export", "Constructive import", "Constructive export", "Trucks"];
 const RECORD_ID_HEADER = "Portal Record ID";
@@ -197,6 +205,8 @@ function dispatchPortalRequest_(request) {
 
   const user = requireSession_(request.token);
   if (action === "getData") return getPortalData_(user);
+  if (action === "getDocumentSignature") return getDocumentSignature_(user, request);
+  if (action === "signDocument") return signDocument_(user, request);
   if (action === "getMonthlyStatReport") return getMonthlyStatReport_(request);
   if (action === "getMonthlyStatReports") return getMonthlyStatReports_(request);
   if (action === "saveMonthlyStatReport") return saveMonthlyStatReport_(request, user);
@@ -249,6 +259,8 @@ function setupPortal() {
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.examinerSchedules, EXAMINER_SCHEDULE_HEADERS);
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.monthlyStatistics, MONTHLY_STAT_HEADERS);
   ensureTab_(examinationSpreadsheet, PORTAL_TABS.clientFaqs, CLIENT_FAQ_HEADERS);
+  ensureTab_(examinationSpreadsheet, PORTAL_TABS.profileAssets, PROFILE_ASSET_HEADERS);
+  ensureTab_(examinationSpreadsheet, PORTAL_TABS.signatureAudit, SIGNATURE_AUDIT_HEADERS);
   if (!properties.getProperty("PASSWORD_PEPPER")) {
     if (userSheet.getLastRow() > 1) {
       throw new Error("Portal users already exist but PASSWORD_PEPPER is missing. Do not reset it; contact the script administrator.");
@@ -722,7 +734,7 @@ function getPortalData_(user) {
     scrapTraderAccreditation: readScrapTraderApplications_(),
     manualPermitStaff: listManualPermitStaff_(),
     accreditations,
-    currentUser: safeUser_(user),
+    currentUser: safeUserWithProfile_(user),
     users: user.position.toLowerCase() === "administrator" ? listUsers_(user) : []
   };
 }
@@ -2097,6 +2109,28 @@ function safeUser_(user) {
   };
 }
 
+function getProfileAssetSheet_() {
+  return ensureTab_(
+    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.profileAssets,
+    PROFILE_ASSET_HEADERS
+  );
+}
+
+function getProfileAssets_(userId) {
+  const sheet = getProfileAssetSheet_();
+  if (sheet.getLastRow() < 2) return { photo: "", signature: "" };
+  const ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues().flat();
+  const rowIndex = ids.findIndex((id) => id === userId);
+  if (rowIndex < 0) return { photo: "", signature: "" };
+  const values = sheet.getRange(rowIndex + 2, 2, 1, 2).getDisplayValues()[0];
+  return { photo: String(values[0] || ""), signature: String(values[1] || "") };
+}
+
+function safeUserWithProfile_(user) {
+  return { ...safeUser_(user), ...getProfileAssets_(user.userId) };
+}
+
 function listUsers_(user) {
   requireAdministrator_(user);
   const sheet = getUserSheet_();
@@ -2213,11 +2247,202 @@ function updateProfile_(user, request) {
   if (name.length > 200 || (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) {
     throw new Error("Enter a valid name and email address.");
   }
-  const sheet = getUserSheet_();
-  const row = findUserRow_(sheet, user.userId);
-  sheet.getRange(row, 3, 1, 2).setValues([[name, email]]);
-  const updated = findUserById_(user.userId);
-  return { currentUser: safeUser_(updated) };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another account is being updated. Please retry.");
+  try {
+    const activeUser = findUserById_(user.userId);
+    if (!activeUser || activeUser.status !== "Active") {
+      throw new Error("Your account is no longer active. Sign in again.");
+    }
+    const existingAssets = getProfileAssets_(activeUser.userId);
+    const photo = typeof request.photo === "string"
+      ? validateProfileImage_(request.photo, "image/jpeg")
+      : existingAssets.photo;
+    const signature = typeof request.signature === "string"
+      ? validateProfileImage_(request.signature, "image/png")
+      : existingAssets.signature;
+    const sheet = getUserSheet_();
+    const row = findUserRow_(sheet, activeUser.userId);
+    sheet.getRange(row, 3, 1, 2).setValues([[name, email]]);
+    saveProfileAssets_(activeUser.userId, photo, signature);
+    return { currentUser: safeUserWithProfile_(findUserById_(activeUser.userId)) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function validateProfileImage_(dataUrl, mimeType) {
+  if (!dataUrl) return "";
+  const prefix = `data:${mimeType};base64,`;
+  if (!dataUrl.startsWith(prefix)) {
+    throw new Error(`Profile ${mimeType === "image/png" ? "signature" : "photo"} must be a ${mimeType} image.`);
+  }
+  const encoded = dataUrl.slice(prefix.length);
+  if (!encoded || encoded.length > 40000 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+    throw new Error("Profile images must be valid and no larger than 30 KB.");
+  }
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(encoded);
+  } catch (error) {
+    throw new Error("Profile image data is invalid.");
+  }
+  const isJpeg = mimeType === "image/jpeg" &&
+    bytes.length >= 3 && (bytes[0] & 255) === 255 && (bytes[1] & 255) === 216 && (bytes[2] & 255) === 255;
+  const isPng = mimeType === "image/png" &&
+    [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => (bytes[index] & 255) === value);
+  if (!bytes.length || bytes.length > 30 * 1024 || (!isJpeg && !isPng)) {
+    throw new Error("Profile images must be valid and no larger than 30 KB.");
+  }
+  return `${prefix}${encoded}`;
+}
+
+function saveProfileAssets_(userId, photo, signature) {
+  const sheet = getProfileAssetSheet_();
+  const lastRow = sheet.getLastRow();
+  const ids = lastRow > 1
+    ? sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues().flat()
+    : [];
+  const existingIndex = ids.findIndex((id) => id === userId);
+  const values = [userId, photo, signature, new Date()];
+  if (existingIndex < 0) sheet.appendRow(values);
+  else sheet.getRange(existingIndex + 2, 1, 1, values.length).setValues([values]);
+}
+
+function signingRecord_(documentType, recordId) {
+  if (!recordId) throw new Error("Choose a saved record before signing.");
+  if (documentType === "manual-permit") {
+    const record = readManualPermitRecords_().records.find((item) => item.recordId === recordId);
+    if (!record) throw new Error("The manual permit no longer exists. Refresh and retry.");
+    return { record, reference: record.controlNumber || record.permitType };
+  }
+  if (documentType === "examination-request" || documentType === "weigh-slip") {
+    const recordType = documentType === "examination-request" ? "examination" : "weighbridge";
+    const data = readRecords_(recordType);
+    const records = data.records;
+    const record = records.find((item) => item.recordId === recordId);
+    if (!record) throw new Error("The record no longer exists. Refresh and retry.");
+    if (documentType === "examination-request") {
+      const controlNumberIndex = data.headers.findIndex((header) => header.trim().toLowerCase() === "control no.");
+      const controlNumber = controlNumberIndex < 0 ? "" : String(record[`column${controlNumberIndex}`] || "").trim();
+      const relatedRecords = controlNumber
+        ? records.filter((item) => String(item[`column${controlNumberIndex}`] || "").trim() === controlNumber)
+        : [record];
+      return {
+        record: { record, relatedRecords },
+        reference: controlNumber || recordId
+      };
+    }
+    return {
+      record,
+      reference: record.column2 || record.recordId
+    };
+  }
+  throw new Error("Choose a supported document type.");
+}
+
+function signatureDigest_(value) {
+  return Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    value,
+    Utilities.Charset.UTF_8
+  ));
+}
+
+function readSignatureAudit_(documentType, recordId, revisionHash) {
+  const sheet = ensureTab_(
+    SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+    PORTAL_TABS.signatureAudit,
+    SIGNATURE_AUDIT_HEADERS
+  );
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+  const documentKeys = sheet.getRange(2, 5, lastRow - 1, 2).getDisplayValues();
+  const revisionHashes = sheet.getRange(2, 8, lastRow - 1, 1).getDisplayValues();
+  for (let index = documentKeys.length - 1; index >= 0; index -= 1) {
+    if (documentKeys[index][0] !== documentType ||
+        documentKeys[index][1] !== recordId ||
+        revisionHashes[index][0] !== revisionHash) continue;
+    const row = sheet.getRange(index + 2, 1, 1, SIGNATURE_AUDIT_HEADERS.length).getValues()[0];
+    return {
+      signedAt: row[0] instanceof Date ? row[0].toISOString() : String(row[0]),
+      signerName: String(row[2]),
+      signerPosition: String(row[3]),
+      signatureData: String(row[9]),
+      revisionHash: String(row[7])
+    };
+  }
+  return null;
+}
+
+function getDocumentSignature_(user, request) {
+  const documentType = String(request.documentType || "");
+  const recordId = String(request.recordId || "");
+  const { record } = signingRecord_(documentType, recordId);
+  const revisionHash = signatureDigest_(JSON.stringify(record));
+  return {
+    signature: readSignatureAudit_(documentType, recordId, revisionHash),
+    revisionHash,
+    record
+  };
+}
+
+function signDocument_(user, request) {
+  const documentType = String(request.documentType || "");
+  const recordId = String(request.recordId || "");
+  const expectedRevisionHash = String(request.expectedRevisionHash || "");
+  const { record, reference } = signingRecord_(documentType, recordId);
+  const revisionHash = signatureDigest_(JSON.stringify(record));
+  if (!expectedRevisionHash || expectedRevisionHash !== revisionHash) {
+    throw new Error("This record changed before it could be signed. Refresh and review it again.");
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error("Another signing action is in progress. Please retry.");
+  try {
+    const activeUser = findUserById_(user.userId);
+    if (!activeUser || activeUser.status !== "Active") {
+      throw new Error("Your account is no longer active. Sign in again.");
+    }
+    if (documentType === "manual-permit" &&
+        activeUser.position.toLowerCase() === "document examiner i" &&
+        ["PBO", "EXGP"].includes(record.permitType)) {
+      throw new Error("Document Examiner I accounts cannot sign PBO or EXGP permits.");
+    }
+    const assets = getProfileAssets_(activeUser.userId);
+    if (!assets.signature) throw new Error("Save a profile signature before signing documents.");
+    const latestRecord = signingRecord_(documentType, recordId).record;
+    const latestRevisionHash = signatureDigest_(JSON.stringify(latestRecord));
+    if (latestRevisionHash !== revisionHash) {
+      throw new Error("This record changed before it could be signed. Refresh and review it again.");
+    }
+    if (readSignatureAudit_(documentType, recordId, revisionHash)) {
+      throw new Error("This record revision has already been signed.");
+    }
+    const signedAt = new Date();
+    const sheet = ensureTab_(
+      SpreadsheetApp.openById(PORTAL_CONFIG.examinationSpreadsheetId),
+      PORTAL_TABS.signatureAudit,
+      SIGNATURE_AUDIT_HEADERS
+    );
+    sheet.appendRow([
+      signedAt, activeUser.userId, activeUser.name, activeUser.position,
+      documentType, recordId, String(reference), revisionHash,
+      signatureDigest_(assets.signature), assets.signature
+    ]);
+    SpreadsheetApp.flush();
+    return {
+      signature: {
+        signedAt: signedAt.toISOString(),
+        signerName: activeUser.name,
+        signerPosition: activeUser.position,
+        signatureData: assets.signature,
+        revisionHash
+      }
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function changePassword_(user, request) {

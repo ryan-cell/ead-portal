@@ -27,6 +27,11 @@ h1 { margin: 0; font: 700 clamp(20px, 3vw, 26px)/1.3 Manrope, sans-serif; letter
 .form-notice > span { width: 13px; height: 13px; display: inline-grid; flex: 0 0 auto; place-items: center; border: 1px solid #aeb9ca; border-radius: 50%; font-size: 8px; font-weight: 700; }
 .public-examination-form { padding-top: 8px; }
 .request-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.request-control-number { grid-column: 1 / -1; width: min(100%, 520px); display: grid; gap: 6px; }
+.request-control-number small { color: var(--muted); font-size: 11px; }
+.examination-service-fields { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.examination-section { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 14px; border: 1px solid #b7cafa; border-radius: 7px; background: #f1f5ff; }
+.examination-section > legend { padding: 0 6px; color: #2954aa; font-size: 14px; font-weight: 700; }
 .request-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; color: #33415a; font-size: 13px; font-weight: 600; }
 .request-field[hidden] { display: none; }
 .request-field > span { display: block; }
@@ -41,6 +46,7 @@ h1 { margin: 0; font: 700 clamp(20px, 3vw, 26px)/1.3 Manrope, sans-serif; letter
 .request-field input:focus, .request-field select:focus, .request-field textarea:focus { border-color: #83a0ef; box-shadow: 0 0 0 3px rgba(71, 116, 232, .1); }
 .request-field input[readonly] { background: #f5f7fb; color: #78849a; }
 .request-field small { align-self: start; margin-top: -8px; color: #78849a; font-size: 11px; font-weight: 400; }
+#document-count-note { margin-top: 0; }
 .truck-count-field { grid-column: 1 / -1; }
 .truck-count-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .truck-count-grid label { min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
@@ -58,6 +64,8 @@ h1 { margin: 0; font: 700 clamp(20px, 3vw, 26px)/1.3 Manrope, sans-serif; letter
 .permit-number-row small { margin: 0; line-height: 1.4; }
 .permit-number-row .request-secondary-button { margin-top: 25px; }
 .request-secondary-button { min-height: 38px; padding: 0 10px; border: 1px solid #dfe5ef; border-radius: 7px; background: #fff; color: #365fce; cursor: pointer; font: 600 13px "DM Sans", "Segoe UI", sans-serif; }
+.request-back { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 18px; text-decoration: none; }
+.request-back:focus-visible { outline: 2px solid #356bd6; outline-offset: 2px; }
 .request-secondary-button[hidden] { display: none; }
 .permit-numbers > .request-secondary-button { align-self: flex-start; }
 .required-marker { margin-left: 4px; color: #bd3744; }
@@ -85,6 +93,7 @@ h1 { margin: 0; font: 700 clamp(20px, 3vw, 26px)/1.3 Manrope, sans-serif; letter
   .eyebrow { font-size: 9px; }
   .intro { font-size: 11px; }
   .request-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .examination-service-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .truck-count-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .permit-number-row { grid-template-columns: minmax(0, 1fr); }
   .permit-number-row .request-secondary-button { justify-self: start; margin-top: 0; }
@@ -116,6 +125,15 @@ h1 { margin: 0; font: 700 clamp(20px, 3vw, 26px)/1.3 Manrope, sans-serif; letter
 [data-theme="dark"] .request-card {
   background: #1a2332;
   border-color: #2a3647;
+}
+
+[data-theme="dark"] .examination-section {
+  border-color: #42639b;
+  background: #1d2c44;
+}
+
+[data-theme="dark"] .examination-section > legend {
+  color: #b4caff;
 }
 
 [data-theme="dark"] .public-label {

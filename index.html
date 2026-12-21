@@ -6,7 +6,8 @@
     <meta name="theme-color" content="#f5f7fb">
     <script>
       try {
-        if (sessionStorage.getItem("ead-portal-session") || sessionStorage.getItem("ead-preview-session-v1")) {
+        if (window.location.hash !== "#public-request-title" &&
+            (sessionStorage.getItem("ead-portal-session") || sessionStorage.getItem("ead-preview-session-v1"))) {
           document.documentElement.classList.add("restoring-staff-session");
           window.addEventListener("load", () => {
             if (document.documentElement.classList.contains("restoring-staff-session")) {
@@ -349,10 +350,14 @@
                 <span class="chevron" aria-hidden="true">⌄</span>
               </button>
               <div id="profile-menu" class="profile-menu is-hidden" role="menu" aria-label="Account options">
-                <button type="button" role="menuitem" data-profile-action="account">User Account</button>
-                <button type="button" role="menuitem" data-profile-action="password">Change Password</button>
-                <button type="button" role="menuitem" data-profile-action="update">Update User Data</button>
-                <button type="button" role="menuitem" data-profile-action="logout">Log Out</button>
+                <div class="profile-menu-summary" aria-hidden="true">
+                  <span class="avatar profile-menu-avatar" id="profile-menu-avatar">ED</span>
+                  <span><strong id="profile-menu-name">Demo Admin</strong><small id="profile-menu-position">Administrator</small></span>
+                </div>
+                <button type="button" role="menuitem" data-profile-action="account"><span class="profile-menu-icon">◉</span><span>View profile</span></button>
+                <button type="button" role="menuitem" data-profile-action="update"><span class="profile-menu-icon">✎</span><span>Edit profile</span></button>
+                <button type="button" role="menuitem" data-profile-action="password"><span class="profile-menu-icon">◇</span><span>Change password</span></button>
+                <button class="profile-menu-signout" type="button" role="menuitem" data-profile-action="logout"><span class="profile-menu-icon">↪</span><span>Sign out</span></button>
               </div>
             </div>
           </div>
@@ -1212,6 +1217,11 @@
     <div id="account-modal" class="modal-backdrop is-hidden" role="presentation">
       <section class="modal account-modal" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
         <div class="modal-heading"><div><p class="eyebrow">SIGNED-IN ACCOUNT</p><h2 id="account-modal-title">User Account</h2></div><button class="icon-button" type="button" data-close-account aria-label="Close dialog">×</button></div>
+        <div class="account-profile-head">
+          <span class="avatar account-avatar" id="account-avatar">ED</span>
+          <div><strong id="account-profile-name"></strong><span id="account-profile-position"></span></div>
+          <span class="account-status-badge" id="account-status-badge">Active</span>
+        </div>
         <dl class="account-details">
           <div><dt>Full name</dt><dd id="account-name"></dd></div>
           <div><dt>Username</dt><dd id="account-username"></dd></div>
@@ -1230,9 +1240,40 @@
           <label class="field"><span>Full name</span><input name="name" required autocomplete="name"></label>
           <label class="field"><span>Email (optional)</span><input name="email" type="email" autocomplete="email"></label>
           <label class="field modal-wide-field"><span>Position (assigned by administrator)</span><input name="position" readonly></label>
+          <section class="profile-assets modal-wide-field" aria-label="Profile photo and signature">
+            <label class="field"><span>Profile photo</span><input id="profile-photo-input" type="file" accept="image/jpeg,image/png"></label>
+            <div class="profile-photo-preview-wrap">
+              <img id="profile-photo-preview" class="profile-photo-preview is-hidden" alt="Profile photo preview">
+              <span id="profile-photo-placeholder" class="profile-photo-placeholder">No photo selected</span>
+              <button class="text-button" id="profile-photo-clear" type="button">Remove photo</button>
+            </div>
+            <div class="field profile-signature-field">
+              <span>Saved signature</span>
+              <label class="field"><span>Upload signature (PNG or JPEG)</span><input id="profile-signature-input" type="file" accept="image/jpeg,image/png" aria-describedby="profile-signature-help"></label>
+              <canvas id="profile-signature-canvas" width="600" height="180" aria-label="Signature preview and drawing area"></canvas>
+              <div class="profile-signature-actions">
+                <small id="profile-signature-help">Draw in the preview or upload dark ink on a plain, light background (up to 10 MB). The background is removed and the signature is converted to dark ink. Check the preview before saving.</small>
+                <button class="text-button" id="profile-signature-clear" type="button">Clear signature</button>
+              </div>
+            </div>
+          </section>
           <div class="modal-actions"><button class="button button-outline" type="button" data-close-profile-edit>Cancel</button><button class="button button-primary" type="submit">Save changes</button></div>
         </form>
-        <p class="modal-note profile-edit-note">Profile changes remain in this browser session only.</p>
+        <p class="modal-note profile-edit-note">Photos and signatures are saved to your staff profile.</p>
+      </section>
+    </div>
+    <div id="sign-out-modal" class="modal-backdrop is-hidden" role="presentation">
+      <section class="modal sign-out-modal" role="dialog" aria-modal="true" aria-labelledby="sign-out-modal-title">
+        <div class="sign-out-modal-icon" aria-hidden="true">↪</div>
+        <div class="sign-out-modal-copy">
+          <p class="eyebrow">SIGNED-IN ACCOUNT</p>
+          <h2 id="sign-out-modal-title">Sign out of EAD Portal?</h2>
+          <p>You will return to the public portal and need to sign in again to access staff records.</p>
+        </div>
+        <div class="modal-actions">
+          <button class="button button-outline" type="button" data-close-sign-out>Cancel</button>
+          <button class="button button-danger" id="confirm-sign-out" type="button">Sign out</button>
+        </div>
       </section>
     </div>
     <div id="password-modal" class="modal-backdrop is-hidden" role="presentation">
@@ -1265,12 +1306,13 @@
         <div class="modal-heading print-request-controls">
           <div><p class="eyebrow">FED-FM-001 REV. 00</p><h2 id="weigh-slip-print-title">Weigh Slip</h2></div>
           <div class="print-request-buttons">
+            <button class="button button-outline" id="weigh-slip-sign-button" type="button">Apply signature &amp; update audit</button>
             <button class="button button-primary" id="weigh-slip-print-button" type="button">Print / Save as PDF</button>
             <button id="weigh-slip-print-close" class="icon-button" type="button" aria-label="Close weigh slip view">×</button>
           </div>
         </div>
         <div id="weigh-slip-print-fields" class="weigh-slip-print-fields"></div>
-        <p class="modal-note print-request-note">Two copies are provided. Gross weight and received-by signature are left blank for completion.</p>
+        <p class="modal-note print-request-note" id="weigh-slip-sign-note">Two copies are provided. Gross weight and received-by signature are left blank for completion. Staff signing is recorded against this saved revision.</p>
       </section>
     </div>
     <div id="accreditation-modal" class="modal-backdrop is-hidden" role="presentation">
@@ -1304,12 +1346,13 @@
         <div class="modal-heading print-request-controls">
           <div><p class="eyebrow">EAD-FM-008 REV. 02</p><h2 id="print-request-title">Examination Request</h2></div>
           <div class="print-request-buttons">
+            <button class="button button-outline" id="examination-sign-button" type="button">Apply signature &amp; update audit</button>
             <button class="button button-primary" id="print-request-button" type="button">Print / Save as PDF</button>
             <button id="print-request-close" class="icon-button" type="button" aria-label="Close request view">×</button>
           </div>
         </div>
         <div id="print-request-fields" class="print-request-fields"></div>
-        <p class="modal-note print-request-note">Use your browser’s print dialog to print this request or choose <strong>Save as PDF</strong>.</p>
+        <p class="modal-note print-request-note" id="examination-sign-note">Use your browser’s print dialog to print this request or choose <strong>Save as PDF</strong>. Staff signing is recorded against this saved revision.</p>
       </section>
     </div>
     <div id="examination-request-scan-modal" class="modal-backdrop is-hidden" role="presentation">
@@ -1372,6 +1415,7 @@
         <div class="modal-heading print-request-controls">
           <div><p class="eyebrow" id="manual-permit-print-reference"></p><h2 id="manual-permit-print-title">Manual permit</h2></div>
           <div class="print-request-buttons">
+            <button class="button button-outline" id="manual-permit-sign-button" type="button">Apply signature &amp; update audit</button>
             <a class="button button-primary is-hidden" id="manual-permit-pdf-open" target="_blank" rel="noopener noreferrer">View PDF</a>
             <button class="button button-primary" id="manual-permit-print-button" type="button" disabled>Download PDF</button>
             <button id="manual-permit-print-close" class="icon-button" type="button" aria-label="Close printable form">×</button>

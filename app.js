@@ -102,6 +102,8 @@ const overviewView = document.querySelector("#overview-view");
 const recordsTable = document.querySelector("#records-table");
 const searchInput = document.querySelector("#record-search");
 const toast = document.querySelector("#toast");
+const profileSignatureCanvas = document.querySelector("#profile-signature-canvas");
+const profileSignatureContext = profileSignatureCanvas.getContext("2d");
 
 let currentView = "overview";
 let currentRecords = [];
@@ -147,6 +149,20 @@ let users = [
 ];
 let currentUser = null;
 let editingUser = null;
+let profilePhotoDraft = "";
+let profileSignatureHasContent = false;
+let profileSignatureLoading = false;
+let profileSignatureDrawing = false;
+let profileSignatureGeneration = 0;
+let documentSignatureGeneration = 0;
+const documentSignatures = new Map();
+const documentSignatureRevisions = new Map();
+const documentSigningSnapshots = new Map();
+let examinationPrintRecord = null;
+let weighSlipPrintRecord = null;
+let manualPermitPrintRecord = null;
+let manualPermitPrintValues = null;
+let manualPermitPrintType = "";
 let manualPermitStaff = null;
 let scannedExaminationRecords = [];
 let examinationScanStream = null;
@@ -666,9 +682,155 @@ function renderCurrentUser() {
   if (!currentUser) return;
   document.querySelector("#user-name").textContent = currentUser.name;
   document.querySelector("#user-position").textContent = currentUser.position;
-  document.querySelector("#user-avatar").textContent = currentUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+  const initials = currentUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+  [document.querySelector("#user-avatar"), document.querySelector("#profile-menu-avatar"),
+    document.querySelector("#account-avatar")].forEach((avatar) => {
+    if (!avatar) return;
+    avatar.textContent = initials;
+    avatar.style.backgroundImage = currentUser.photo ? `url("${currentUser.photo}")` : "";
+    avatar.classList.toggle("has-profile-image", Boolean(currentUser.photo));
+  });
+  document.querySelector("#profile-menu-name").textContent = currentUser.name;
+  document.querySelector("#profile-menu-position").textContent = currentUser.position;
   document.querySelector("#profile-menu-toggle").setAttribute("aria-label", `Account menu for ${currentUser.name}`);
   document.querySelector("#scan-examination-request").classList.toggle("is-hidden", !canScanExaminationRequests());
+}
+
+function renderProfilePhotoPreview(photo) {
+  const image = document.querySelector("#profile-photo-preview");
+  const placeholder = document.querySelector("#profile-photo-placeholder");
+  image.classList.toggle("is-hidden", !photo);
+  placeholder.classList.toggle("is-hidden", Boolean(photo));
+  if (photo) image.src = photo;
+  else image.removeAttribute("src");
+}
+
+function clearProfileSignatureCanvas() {
+  profileSignatureGeneration += 1;
+  profileSignatureContext.clearRect(0, 0, profileSignatureCanvas.width, profileSignatureCanvas.height);
+  profileSignatureHasContent = false;
+  profileSignatureLoading = false;
+  profileSignatureDrawing = false;
+  document.querySelector("#profile-signature-input").value = "";
+}
+
+function loadProfileSignatureCanvas(signature) {
+  clearProfileSignatureCanvas();
+  if (!signature) return;
+  profileSignatureLoading = true;
+  const generation = profileSignatureGeneration;
+  const image = new Image();
+  image.onload = () => {
+    if (generation !== profileSignatureGeneration) return;
+    profileSignatureContext.drawImage(image, 0, 0, profileSignatureCanvas.width, profileSignatureCanvas.height);
+    profileSignatureHasContent = true;
+    profileSignatureLoading = false;
+  };
+  image.onerror = () => {
+    if (generation !== profileSignatureGeneration) return;
+    profileSignatureLoading = false;
+    showToast("Could not load the saved profile signature.");
+  };
+  image.src = signature;
+}
+
+function profileSignatureDataUrl() {
+  return profileSignatureHasContent ? profileSignatureCanvas.toDataURL("image/png") : "";
+}
+
+function removeProfileSignatureBackground(imageData) {
+  const { data, width, height } = imageData;
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const offset = (y * width + x) * 4;
+      const lightestBackground = Math.min(data[offset], data[offset + 1], data[offset + 2]);
+      const opacity = Math.max(0, Math.min(1, (245 - lightestBackground) / 55));
+      const alpha = Math.round(data[offset + 3] * opacity / 17) * 17;
+      data[offset] = 23;
+      data[offset + 1] = 36;
+      data[offset + 2] = 59;
+      data[offset + 3] = alpha;
+      if (alpha) {
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    }
+  }
+  return right < left ? null : { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+async function prepareProfileSignature(file) {
+  if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    throw new Error("Choose a JPEG or PNG signature no larger than 10 MB.");
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await image.decode();
+    const source = document.createElement("canvas");
+    const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+    source.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    source.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = source.getContext("2d");
+    context.drawImage(image, 0, 0, source.width, source.height);
+    const pixels = context.getImageData(0, 0, source.width, source.height);
+    const bounds = removeProfileSignatureBackground(pixels);
+    if (!bounds) throw new Error("No signature was found. Use dark ink on a plain, light background.");
+    context.putImageData(pixels, 0, 0);
+
+    const result = document.createElement("canvas");
+    result.width = profileSignatureCanvas.width;
+    result.height = profileSignatureCanvas.height;
+    const fit = Math.min((result.width - 20) / bounds.width, (result.height - 20) / bounds.height);
+    const width = bounds.width * fit;
+    const height = bounds.height * fit;
+    const resultContext = result.getContext("2d");
+    resultContext.drawImage(source, bounds.left, bounds.top, bounds.width, bounds.height,
+      (result.width - width) / 2, (result.height - height) / 2, width, height);
+    const resultPixels = resultContext.getImageData(0, 0, result.width, result.height);
+    for (let offset = 0; offset < resultPixels.data.length; offset += 4) {
+      resultPixels.data[offset] = 23;
+      resultPixels.data[offset + 1] = 36;
+      resultPixels.data[offset + 2] = 59;
+      resultPixels.data[offset + 3] = Math.round(resultPixels.data[offset + 3] / 17) * 17;
+    }
+    resultContext.putImageData(resultPixels, 0, 0);
+    if (result.toDataURL("image/png").slice("data:image/png;base64,".length).length > 40000) {
+      throw new Error("The processed signature is too detailed to save. Try a cleaner, closely cropped image.");
+    }
+    return result;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function prepareProfilePhoto(file) {
+  if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    throw new Error("Choose a JPEG or PNG profile photo no larger than 10 MB.");
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext("2d");
+    const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    if (dataUrl.length > 40000) throw new Error("This photo could not be reduced to the profile size limit.");
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 function canScanExaminationRequests() {
@@ -688,11 +850,28 @@ function openAccountModal() {
   document.querySelector("#account-username").textContent = currentUser.username || "—";
   document.querySelector("#account-position").textContent = currentUser.position;
   document.querySelector("#account-status").textContent = currentUser.status;
+  document.querySelector("#account-profile-name").textContent = currentUser.name;
+  document.querySelector("#account-profile-position").textContent = currentUser.position;
+  document.querySelector("#account-avatar").textContent = currentUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+  document.querySelector("#account-avatar").style.backgroundImage = currentUser.photo ? `url("${currentUser.photo}")` : "";
+  document.querySelector("#account-avatar").classList.toggle("has-profile-image", Boolean(currentUser.photo));
+  const statusBadge = document.querySelector("#account-status-badge");
+  statusBadge.textContent = currentUser.status;
+  statusBadge.classList.toggle("is-inactive", currentUser.status.toLowerCase() !== "active");
   document.querySelector("#account-modal").classList.remove("is-hidden");
 }
 
 function closeAccountModal() {
   document.querySelector("#account-modal").classList.add("is-hidden");
+}
+
+function openSignOutModal() {
+  document.querySelector("#sign-out-modal").classList.remove("is-hidden");
+  document.querySelector("#confirm-sign-out").focus();
+}
+
+function closeSignOutModal() {
+  document.querySelector("#sign-out-modal").classList.add("is-hidden");
 }
 
 function openProfileEditModal() {
@@ -701,6 +880,10 @@ function openProfileEditModal() {
   form.elements.namedItem("name").value = currentUser.name;
   form.elements.namedItem("email").value = currentUser.email;
   form.elements.namedItem("position").value = currentUser.position;
+  profilePhotoDraft = currentUser.photo || "";
+  document.querySelector("#profile-photo-input").value = "";
+  renderProfilePhotoPreview(profilePhotoDraft);
+  loadProfileSignatureCanvas(currentUser.signature || "");
   closeAccountModal();
   document.querySelector("#profile-edit-modal").classList.remove("is-hidden");
 }
@@ -708,11 +891,158 @@ function openProfileEditModal() {
 function closeProfileEditModal() {
   document.querySelector("#profile-edit-modal").classList.add("is-hidden");
   document.querySelector("#profile-edit-form").reset();
+  profilePhotoDraft = "";
+  clearProfileSignatureCanvas();
 }
 
 function closePasswordModal() {
   document.querySelector("#password-modal").classList.add("is-hidden");
   document.querySelector("#password-form").reset();
+}
+
+function clearDocumentSignatureCache() {
+  documentSignatureGeneration += 1;
+  documentSignatures.clear();
+  documentSignatureRevisions.clear();
+  documentSigningSnapshots.clear();
+}
+
+function documentSignatureKey(documentType, recordId) {
+  return `${documentType}:${recordId}`;
+}
+
+function documentSignatureMarkup(signature, className = "") {
+  if (!signature?.signatureData || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(signature.signatureData)) return "";
+  const signedAt = new Date(signature.signedAt);
+  const timestamp = Number.isNaN(signedAt.getTime())
+    ? signature.signedAt
+    : signedAt.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+  return `<span class="document-signature-mark ${className}">
+    <img src="${escapeHtml(signature.signatureData)}" alt="Signature of ${escapeHtml(signature.signerName)}">
+    <span>Signed by ${escapeHtml(signature.signerName)}</span>
+    <span>${escapeHtml(timestamp)}</span>
+  </span>`;
+}
+
+async function loadDocumentSignature(documentType, recordId) {
+  if (!isSheetsConnected()) return null;
+  const key = documentSignatureKey(documentType, recordId);
+  if (documentSignatures.has(key) && documentSigningSnapshots.has(key)) return documentSignatures.get(key);
+  const result = await sendDatabaseRequest("getDocumentSignature", { documentType, recordId });
+  if (!result || typeof result.revisionHash !== "string" || !result.record) {
+    throw new Error("The database returned an invalid signing record.");
+  }
+  documentSignatures.set(key, result.signature || null);
+  documentSignatureRevisions.set(key, result.revisionHash);
+  documentSigningSnapshots.set(key, result.record);
+  return result.signature || null;
+}
+
+async function signDocumentRecord(documentType, recordId, record, reference) {
+  if (!isSheetsConnected()) {
+    throw new Error("Connect the Google Sheets backend to create authenticated signing audit records.");
+  }
+  if (!currentUser?.signature) throw new Error("Save a profile signature before signing documents.");
+  const key = documentSignatureKey(documentType, recordId);
+  if (!documentSignatureRevisions.has(key)) await loadDocumentSignature(documentType, recordId);
+  const snapshot = documentSigningSnapshots.get(key);
+  if (!snapshot || JSON.stringify(snapshot) !== JSON.stringify(record)) {
+    throw new Error("This record changed since it was loaded. Refresh and review it again.");
+  }
+  if (documentSignatures.get(key)) throw new Error("This saved record revision already has a signature.");
+  const confirmed = window.confirm(
+    `Apply your saved signature to ${reference || "this record"}?\n\n` +
+    "The portal will record your account, the record revision, and the signing time. " +
+    "This does not change the record status and is not a certified or tamper-proof digital signature."
+  );
+  if (!confirmed) return null;
+  const result = await sendDatabaseRequest("signDocument", {
+    documentType,
+    recordId,
+    expectedRevisionHash: documentSignatureRevisions.get(key)
+  });
+  if (!result?.signature?.signatureData || result.signature.revisionHash !== documentSignatureRevisions.get(key)) {
+    throw new Error("The database did not confirm the signature for this record revision.");
+  }
+  documentSignatures.set(key, result.signature);
+  return result.signature;
+}
+
+async function prepareSigningButton(documentType, recordId, record, button, note, renderSignature) {
+  const generation = ++documentSignatureGeneration;
+  button.disabled = true;
+  if (!recordId || !record) {
+    note.textContent = "Save this record before applying a staff signature.";
+    return null;
+  }
+  if (!isSheetsConnected()) {
+    note.textContent = "Connect the backend to record authenticated signatures; preview signing is disabled.";
+    return null;
+  }
+  try {
+    const key = documentSignatureKey(documentType, recordId);
+    if (documentSigningSnapshots.has(key) &&
+        JSON.stringify(documentSigningSnapshots.get(key)) !== JSON.stringify(record)) {
+      documentSignatures.delete(key);
+      documentSignatureRevisions.delete(key);
+      documentSigningSnapshots.delete(key);
+    }
+    const signature = await loadDocumentSignature(documentType, recordId);
+    if (generation !== documentSignatureGeneration) return;
+    if (JSON.stringify(documentSigningSnapshots.get(key)) !== JSON.stringify(record)) {
+      note.textContent = "This record has changed in the connected workbook. Refresh it before signing.";
+      return null;
+    }
+    renderSignature(signature);
+    if (signature) {
+      note.textContent = `Signed by ${signature.signerName} at ${new Date(signature.signedAt).toLocaleString("en-PH")}. This record revision is already signed.`;
+      return signature;
+    }
+    if (!currentUser?.signature) {
+      note.textContent = "Save a signature in your profile before signing this record.";
+      return null;
+    }
+    if (documentType === "manual-permit" &&
+        currentUser.position.toLowerCase() === "document examiner i" &&
+        ["PBO", "EXGP"].includes(record?.permitType)) {
+      note.textContent = "Document Examiner I accounts cannot sign PBO or EXGP permits.";
+      return null;
+    }
+    note.textContent = "No signature is recorded for this saved revision. Applying one records the signer and time without changing status.";
+    button.disabled = false;
+    return null;
+  } catch (error) {
+    if (generation !== documentSignatureGeneration) return;
+    note.textContent = `Could not load signature history: ${error.message}`;
+    showToast(`Could not load signature history: ${error.message}`);
+    return null;
+  }
+}
+
+async function handleDocumentSignButton(documentType, recordId, record, reference, button, note, renderSignature) {
+  const printButton = document.querySelector(documentType === "examination-request"
+    ? "#print-request-button"
+    : "#weigh-slip-print-button");
+  const wasPrintDisabled = printButton.disabled;
+  button.disabled = true;
+  printButton.disabled = true;
+  try {
+    const signature = await signDocumentRecord(documentType, recordId, record, reference);
+    if (!signature) {
+      button.disabled = false;
+      printButton.disabled = wasPrintDisabled;
+      return;
+    }
+    renderSignature(signature);
+    note.textContent = `Signature audit recorded for ${signature.signerName} at ${new Date(signature.signedAt).toLocaleString("en-PH")}.`;
+    button.textContent = "Signature recorded";
+    printButton.disabled = false;
+    showToast("Signature recorded for this saved record revision.");
+  } catch (error) {
+    showToast(`Could not sign this record: ${error.message}`);
+    button.disabled = false;
+    printButton.disabled = wasPrintDisabled;
+  }
 }
 
 function showHome() {
@@ -722,6 +1052,9 @@ function showHome() {
 }
 
 function showSignIn() {
+  if (window.location.hash === "#public-request-title") {
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+  }
   homeView.classList.add("is-hidden");
   loginView.classList.remove("is-hidden");
   document.querySelector("#login-username").focus();
@@ -730,10 +1063,12 @@ function showSignIn() {
 function exitPreview() {
   if (window.EADMonthlyStatReport?.hasUnsavedChanges() &&
       !window.confirm("Discard the unsaved monthly report and sign out?")) return;
+  closeSignOutModal();
   if (window.EADMonthlyStatReport) window.EADMonthlyStatReport.reset();
   if (window.EADFaqAdmin) window.EADFaqAdmin.reset();
   if (window.EADWasteMonitoring) window.EADWasteMonitoring.reset();
   authGeneration += 1;
+  clearDocumentSignatureCache();
   const token = eadSessionToken;
   eadSessionToken = "";
   removeSessionItem("ead-portal-session");
@@ -2458,7 +2793,7 @@ async function loadConnectedPortalData(generation = authGeneration) {
   document.querySelector(".account-note").textContent =
     "Account updates are stored in the connected Google Sheets workbook.";
   document.querySelector(".profile-edit-note").textContent =
-    "Profile changes are saved in the connected Google Sheets workbook.";
+    "Profile details, photos, and signatures are saved in the staff workbook.";
   document.querySelector(".password-note").textContent =
     "Passwords are stored as salted, iterated hashes. Use a unique password for this prototype.";
   document.querySelector("#permit-update-panel p").textContent =
@@ -2478,6 +2813,7 @@ document.querySelector("#login-form").addEventListener("submit", async (event) =
       if (generation !== authGeneration) return;
       eadSessionToken = session.token;
       sessionStorage.setItem("ead-portal-session", eadSessionToken);
+      clearDocumentSignatureCache();
       currentUser = session.user;
       if (!await loadConnectedPortalData(generation)) return;
       enterPreview();
@@ -2504,6 +2840,7 @@ document.querySelector("#login-form").addEventListener("submit", async (event) =
       : "Username or password is incorrect, or the account is inactive.");
     return;
   }
+  clearDocumentSignatureCache();
   currentUser = account;
   savePreviewSession();
   enterPreview();
@@ -2520,7 +2857,7 @@ document.querySelector(".sidebar-brand").addEventListener("click", (event) => {
   event.preventDefault();
   setView("overview");
 });
-document.querySelector("#sign-out").addEventListener("click", exitPreview);
+document.querySelector("#sign-out").addEventListener("click", openSignOutModal);
 document.querySelector("#profile-menu-toggle").addEventListener("click", () => {
   const menu = document.querySelector("#profile-menu");
   const isOpening = menu.classList.contains("is-hidden");
@@ -2538,7 +2875,7 @@ document.querySelector("#profile-menu").addEventListener("click", (event) => {
     document.querySelector('#password-form [name="currentPassword"]').focus();
   }
   if (action === "update") openProfileEditModal();
-  if (action === "logout") exitPreview();
+  if (action === "logout") openSignOutModal();
 });
 document.addEventListener("click", (event) => {
   if (!event.target.closest(".profile-menu-wrap")) closeProfileMenu();
@@ -2657,6 +2994,7 @@ document.querySelector("#manual-permit-print-close").addEventListener("click", c
 document.querySelector("#manual-permit-print-modal").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) closeManualPermitPrintView();
 });
+document.querySelector("#manual-permit-sign-button").addEventListener("click", signManualPermitPrint);
 document.querySelector("#manual-permit-print-button").addEventListener("click", () => {
   if (!manualPermitPdfUrl || document.querySelector("#manual-permit-print-button").disabled) return;
   const link = document.createElement("a");
@@ -3254,6 +3592,7 @@ if (isSheetsConnected()) {
 document.addEventListener("DOMContentLoaded", async () => {
   const restore = document.querySelector("#session-restore");
   document.documentElement.classList.remove("restoring-staff-session");
+  if (window.location.hash === "#public-request-title") return;
   if (isSheetsConnected() && eadSessionToken) {
     const generation = ++authGeneration;
     authScreen.classList.add("is-hidden");
@@ -3353,13 +3692,13 @@ function buildExaminationForm() {
     .sort((left, right) => left.localeCompare(right));
   const brokerages = [...new Set(fabSheetRecords.map((record) => record.column4.trim()).filter(Boolean))]
     .sort((left, right) => left.localeCompare(right));
-  const examinationStatuses = getExaminationStatuses();
   const select = (name, placeholder, options, required = false) =>
     `<select name="${name}"${required ? " required" : ""}><option value="">${escapeHtml(placeholder)}</option>${options.map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(option)}</option>`).join("")}</select>`;
   const radio = (name, label) =>
     `<fieldset class="examination-radio-field"><legend>${escapeHtml(label)} <span class="examination-required">*</span></legend><div><label><input type="radio" name="${name}" value="Yes" required> Yes</label><label><input type="radio" name="${name}" value="No" required> No</label></div></fieldset>`;
-  fields.innerHTML = fieldOrder(fabSheetHeaders).map((index) => {
-    if (index >= 15 && index <= 18) return "";
+  const order = fieldOrder(fabSheetHeaders);
+  const renderedFields = order.map((index) => {
+    if ((index >= 15 && index <= 18) || [27, 28, 32].includes(index)) return "";
     const label = fabSheetHeaders[index];
     const columnName = `Column ${String.fromCharCode(65 + index)}`;
     const fieldLabel = label.trim() || `${columnName} (header is blank in the source sheet)`;
@@ -3391,16 +3730,18 @@ function buildExaminationForm() {
       control = `<input name="${name}" type="text" placeholder="e.g. 1:30 PM" autocomplete="off">`;
     } else if (index === 26) {
       control = select(name, "Select person", getExaminationAttendees());
-    } else if (index === 32) {
-      control = select(name, "Select status", examinationStatuses);
+    } else if (index === 29) {
+      return `<div class="field examination-tagged-date-field"><label for="examination-date-tagged"><span>${escapeHtml(fieldLabel)}</span></label><input id="examination-date-tagged" name="${name}" type="date" aria-describedby="examination-previous-tagged-date"><small id="examination-previous-tagged-date" hidden></small><label id="examination-clear-tagged-date-label" hidden><input name="clearLegacyTaggedDate" type="checkbox"> Clear previous value</label></div>`;
     } else if (index === 33) {
       control = `<textarea name="${name}" rows="2"></textarea>`;
     } else {
       control = `<input name="${name}" type="text" autocomplete="off"${required ? " required" : ""}>`;
     }
-    const heading = index === 23 ? '<h3 class="examination-staff-heading">Staff processing details</h3>' : "";
-    return `${heading}<label class="field"><span>${escapeHtml(fieldLabel)}${required ? ' <span class="examination-required">*</span>' : ""}</span>${control}</label>`;
-  }).join("");
+    return `<label class="field"><span>${escapeHtml(fieldLabel)}${required ? ' <span class="examination-required">*</span>' : ""}</span>${control}</label>`;
+  });
+  const sectionFields = (staff) => renderedFields.filter((_, position) => (order[position] >= 23) === staff).join("");
+  fields.innerHTML = `<fieldset class="examination-record-section"><legend>Client request and filing details</legend><p>Includes the automatically assigned filing date, time, and control number.</p><div class="examination-record-grid">${sectionFields(false)}</div></fieldset>
+    <fieldset class="examination-record-section"><legend>Staff processing details</legend><div class="examination-record-grid">${sectionFields(true)}</div></fieldset>`;
 }
 
 function getLocalDateValue() {
@@ -3552,8 +3893,12 @@ function openManualPermitPrintView() {
     return;
   }
   const record = manualPermitRecords.find((item) => item.recordId === value("recordId"));
+  manualPermitPrintRecord = record || null;
+  manualPermitPrintValues = null;
+  manualPermitPrintType = permitType;
   renderManualPermitAttachments(document.querySelector("#manual-permit-print-attachments"), record);
   const downloadButton = document.querySelector("#manual-permit-print-button");
+  const signButton = document.querySelector("#manual-permit-sign-button");
   const openPreviewLink = document.querySelector("#manual-permit-pdf-open");
   const printFields = document.querySelector("#manual-permit-print-fields");
   const printNote = document.querySelector("#manual-permit-print-note");
@@ -3574,15 +3919,31 @@ function openManualPermitPrintView() {
   ["bringClassification", "bringPurposes"].forEach((name) => {
     values[name] = [...form.querySelectorAll(`input[name="${name}"]:checked:not(:disabled)`)].map((input) => input.value).join("; ");
   });
+  manualPermitPrintValues = values;
+  const printableRecordMatches = Boolean(record) && Object.entries(values).every(([name, currentValue]) =>
+    String(record[name] || "").trim() === String(currentValue || "").trim());
   printFields.innerHTML = '<p role="status">Preparing the populated form preview...</p>';
   downloadButton.disabled = true;
+  signButton.disabled = true;
+  signButton.textContent = "Apply signature & update audit";
   printNote.textContent = "The populated PDF includes current review edits, which are not saved until you save the record. Only details with fields on the form are printed. Open the PDF preview to review it before downloading or printing.";
   document.querySelector("#manual-permit-print-reference").textContent = template.reference;
   document.querySelector("#manual-permit-print-title").textContent = template.title;
   document.querySelector("#manual-permit-original").href = `./${encodeURIComponent(template.file)}`;
   document.querySelector("#manual-permit-print-modal").classList.remove("is-hidden");
   document.querySelector("#manual-permit-print-close").focus();
-  createManualPermitPdf(permitType, values).then((bytes) => {
+  prepareSigningButton("manual-permit", record?.recordId || "", record, signButton, printNote, () => {})
+    .then((loadedSignature) => {
+      if (!printableRecordMatches) {
+        signButton.disabled = true;
+        printNote.textContent = "Save the current permit edits before applying a signature.";
+        return createManualPermitPdf(permitType, values);
+      }
+      const signature = loadedSignature;
+      if (signature) signButton.textContent = "Signature recorded";
+      return createManualPermitPdf(permitType, values, signature);
+    })
+    .then((bytes) => {
     if (generation !== manualPermitPrintGeneration) return;
     manualPermitPdfUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const status = document.createElement("p");
@@ -3601,13 +3962,78 @@ function openManualPermitPrintView() {
 
 function closeManualPermitPrintView() {
   manualPermitPrintGeneration += 1;
+  documentSignatureGeneration += 1;
   if (manualPermitPdfUrl) URL.revokeObjectURL(manualPermitPdfUrl);
   manualPermitPdfUrl = "";
   const openPreviewLink = document.querySelector("#manual-permit-pdf-open");
   openPreviewLink.removeAttribute("href");
   openPreviewLink.classList.add("is-hidden");
   document.querySelector("#manual-permit-print-modal").classList.add("is-hidden");
+  manualPermitPrintRecord = null;
+  manualPermitPrintValues = null;
+  manualPermitPrintType = "";
   document.querySelector("#manual-permit-view").focus();
+}
+
+async function signManualPermitPrint() {
+  const signButton = document.querySelector("#manual-permit-sign-button");
+  const record = manualPermitPrintRecord;
+  const values = manualPermitPrintValues;
+  const permitType = manualPermitPrintType;
+  const generation = manualPermitPrintGeneration;
+  if (!record || !values) {
+    showToast("Save this permit before signing it.");
+    return;
+  }
+  const changed = Object.entries(values).some(([name, value]) =>
+    String(record[name] || "").trim() !== String(value || "").trim());
+  if (changed) {
+    showToast("Save the current permit edits before signing so the signature matches the saved record.");
+    return;
+  }
+  signButton.disabled = true;
+  let signature;
+  try {
+    signature = await signDocumentRecord(
+      "manual-permit",
+      record.recordId,
+      record,
+      record.controlNumber || permitType
+    );
+    if (!signature) {
+      signButton.disabled = false;
+      return;
+    }
+  } catch (error) {
+    signButton.disabled = false;
+    showToast(`Could not sign this permit: ${error.message}`);
+    return;
+  }
+  if (generation !== manualPermitPrintGeneration) return;
+  if (manualPermitPdfUrl) URL.revokeObjectURL(manualPermitPdfUrl);
+  manualPermitPdfUrl = "";
+  const previewLink = document.querySelector("#manual-permit-pdf-open");
+  previewLink.removeAttribute("href");
+  previewLink.classList.add("is-hidden");
+  document.querySelector("#manual-permit-print-button").disabled = true;
+  try {
+    const bytes = await createManualPermitPdf(permitType, values, signature);
+    if (generation !== manualPermitPrintGeneration) return;
+    manualPermitPdfUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    document.querySelector("#manual-permit-pdf-open").href = manualPermitPdfUrl;
+    document.querySelector("#manual-permit-pdf-open").classList.remove("is-hidden");
+    document.querySelector("#manual-permit-print-button").disabled = false;
+    signButton.textContent = "Signature recorded";
+    document.querySelector("#manual-permit-print-note").textContent =
+      `Authenticated signature recorded for ${signature.signerName} at ${new Date(signature.signedAt).toLocaleString("en-PH")}. The signed PDF is prepared for download or printing.`;
+    showToast("Signature recorded for this saved permit revision.");
+  } catch (error) {
+    signButton.disabled = true;
+    signButton.textContent = "Signature recorded";
+    document.querySelector("#manual-permit-print-note").textContent =
+      `The signature audit was recorded, but the signed PDF could not be prepared: ${error.message}`;
+    showToast(`Signature recorded, but the signed permit PDF could not be prepared: ${error.message}`);
+  }
 }
 
 function closeManualPermitModal() {
@@ -3932,6 +4358,16 @@ function openExaminationModal(record = null) {
       const isOther = value && !options.includes(value);
       field.value = isOther ? "Other" : value;
       examinationForm.elements.namedItem(index === 12 ? "otherPort" : "otherService").value = isOther ? value : "";
+    } else if (index === 29) {
+      const date = monitoringDate(value);
+      field.value = date === null ? "" : new Date(date).toISOString().slice(0, 10);
+      field.dataset.initialDate = field.value;
+      if (value && date === null) {
+        const note = document.querySelector("#examination-previous-tagged-date");
+        note.textContent = `Previously saved value: ${value}. Choose a date to replace it; leave blank to keep it or select Clear previous value.`;
+        note.hidden = false;
+        document.querySelector("#examination-clear-tagged-date-label").hidden = false;
+      }
     } else if (index === 1 || index === 22 || window.EAD_EXAMINATION_FORM.staffTimeIndexes.includes(index)) {
       const formatted = window.EAD_EXAMINATION_FORM.formatTime(value);
       field.value = formatted || (index === 22 ? "" : value);
@@ -4011,6 +4447,10 @@ function openExaminationPrintView(record) {
     ? new Date(`${value(22)}T00:00:00`).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" })
     : filedDate;
   const controlNumber = value(fabControlNumberIndex);
+  const signingRelatedRecords = controlNumber
+    ? fabSheetRecords.filter((item) => String(item[`column${fabControlNumberIndex}`] || "").trim() === controlNumber)
+    : [record];
+  examinationPrintRecord = { record, relatedRecords: signingRelatedRecords };
   const referenceMatch = /^ERF-(\d+)-(\d+)$/i.exec(controlNumber);
   const referenceNumber = referenceMatch
     ? `ERF - ${referenceMatch[1]} - ${referenceMatch[2]}`
@@ -4097,7 +4537,7 @@ function openExaminationPrintView(record) {
             <tr><th>ASSIGNED EXAMINER</th><td colspan="2"></td><th>APPROVED BY</th><td colspan="2"></td></tr>
             <tr><td colspan="6"><em>Instructions: Kindly submit this form to your assigned examiner prior to inspection.</em></td></tr>
             <tr><th>EXAMINED</th><td>${checkOption("Y", false)} ${checkOption("N", false)}</td><th>TIME ATTENDED</th><td></td><th>TIME FINISHED</th><td></td></tr>
-            <tr><th>REMARKS</th><td colspan="3"></td><th>SIGNATURE</th><td></td></tr>
+            <tr><th>REMARKS</th><td colspan="3"></td><th>SIGNATURE</th><td><div data-examination-signature class="request-print-signature-mark"></div></td></tr>
           </tbody>
         </table>
       </div>
@@ -4114,9 +4554,27 @@ function openExaminationPrintView(record) {
     </section>` : ""}`;
   document.querySelector("#print-request-title").textContent = `Examination Request · ${controlNumber}`;
   document.querySelector("#print-request-modal").classList.remove("is-hidden");
+  const signButton = document.querySelector("#examination-sign-button");
+  signButton.disabled = true;
+  signButton.textContent = "Apply signature & update audit";
+  prepareSigningButton(
+    "examination-request",
+    record.recordId,
+    examinationPrintRecord,
+    signButton,
+    document.querySelector("#examination-sign-note"),
+    (signature) => {
+      document.querySelector("[data-examination-signature]").innerHTML =
+        documentSignatureMarkup(signature, "request-print-signature-mark");
+    }
+  ).then((signature) => {
+    if (signature) signButton.textContent = "Signature recorded";
+  });
 }
 
 function closeExaminationPrintView() {
+  documentSignatureGeneration += 1;
+  examinationPrintRecord = null;
   document.querySelector("#print-request-modal").classList.add("is-hidden");
 }
 
@@ -4137,6 +4595,7 @@ async function handleExaminationFormSubmit(event) {
   }
   for (const index of [22, ...window.EAD_EXAMINATION_FORM.staffTimeIndexes]) {
     const field = examinationForm.elements.namedItem(`column${index}`);
+    if (!field) continue;
     const unchanged = index !== 22 && previous ? field.dataset.initialTime : null;
     if (!window.EAD_EXAMINATION_FORM.validateTimeField(field, unchanged)) {
       field.reportValidity();
@@ -4160,8 +4619,13 @@ async function handleExaminationFormSubmit(event) {
     if (formData.has(name)) updatedRecord[name] = String(formData.get(name) ?? "").trim();
     else if (!previous) updatedRecord[name] = "";
   });
+  const taggedDate = examinationForm.elements.namedItem("column29");
+  if (previous && taggedDate.value === taggedDate.dataset.initialDate && !formData.has("clearLegacyTaggedDate")) {
+    updatedRecord.column29 = previous.column29;
+  }
   [1, 22, ...window.EAD_EXAMINATION_FORM.staffTimeIndexes].forEach((index) => {
     const field = examinationForm.elements.namedItem(`column${index}`);
+    if (!field) return;
     const value = field.value.trim();
     updatedRecord[`column${index}`] = previous && value === field.dataset.initialTime
       ? previous[`column${index}`]
@@ -4336,6 +4800,7 @@ function openWeighbridgeModal(record = null) {
 }
 
 function openWeighSlipPrintView(record) {
+  weighSlipPrintRecord = record;
   const value = (index) => String(record[`column${index}`] ?? "").trim();
   const slipNumber = weighSlipNumber(record);
   const dateTime = [value(0), value(4)].filter(Boolean).join(" ");
@@ -4360,6 +4825,7 @@ function openWeighSlipPrintView(record) {
         <div>${line("Issued by:", value(19))}<small>Signature over Printed Name</small></div>
         <div>${line("Received by:", "")}<small>Signature over Printed Name</small></div>
       </div>
+      <div class="weigh-slip-audit-stamp"><strong>STAFF E-SIGNATURE</strong><span data-weigh-slip-signature></span></div>
       <p class="weigh-slip-validity">This pass is valid for one (1) transaction only.</p>
       <p class="weigh-slip-privacy">Privacy Notice: The Authority of the Freeport Area of Bataan (AFAB) ensures that the data gathered in this form are held under strict confidentiality in accordance with the R.A.10173 otherwise known as the Data Privacy Act of 2012.</p>
       <footer>FED-FM-001<br>Rev.00 Date Effective: 05 July 2021</footer>
@@ -4367,9 +4833,28 @@ function openWeighSlipPrintView(record) {
   document.querySelector("#weigh-slip-print-fields").innerHTML = `${copy()}${copy()}`;
   document.querySelector("#weigh-slip-print-title").textContent = slipNumber ? `Weigh Slip · ${slipNumber}` : "Weigh Slip";
   document.querySelector("#weigh-slip-print-modal").classList.remove("is-hidden");
+  const signButton = document.querySelector("#weigh-slip-sign-button");
+  signButton.disabled = true;
+  signButton.textContent = "Apply signature & update audit";
+  prepareSigningButton(
+    "weigh-slip",
+    record.recordId,
+    record,
+    signButton,
+    document.querySelector("#weigh-slip-sign-note"),
+    (signature) => {
+      document.querySelectorAll("[data-weigh-slip-signature]").forEach((marker) => {
+        marker.innerHTML = documentSignatureMarkup(signature);
+      });
+    }
+  ).then((signature) => {
+    if (signature) signButton.textContent = "Signature recorded";
+  });
 }
 
 function closeWeighSlipPrintView() {
+  documentSignatureGeneration += 1;
+  weighSlipPrintRecord = null;
   document.querySelector("#weigh-slip-print-modal").classList.add("is-hidden");
 }
 
@@ -4627,6 +5112,21 @@ document.querySelector("#examination-modal-close").addEventListener("click", clo
 document.querySelector("#examination-modal-cancel").addEventListener("click", closeExaminationModal);
 document.querySelector("#print-request-close").addEventListener("click", closeExaminationPrintView);
 document.querySelector("#print-request-button").addEventListener("click", printExaminationRequest);
+document.querySelector("#examination-sign-button").addEventListener("click", () => {
+  if (!examinationPrintRecord) return;
+  handleDocumentSignButton(
+    "examination-request",
+    examinationPrintRecord.record.recordId,
+    examinationPrintRecord,
+    examinationPrintRecord.record[`column${fabControlNumberIndex}`],
+    document.querySelector("#examination-sign-button"),
+    document.querySelector("#examination-sign-note"),
+    (signature) => {
+      document.querySelector("[data-examination-signature]").innerHTML =
+        documentSignatureMarkup(signature, "request-print-signature-mark");
+    }
+  );
+});
 document.querySelector("#print-request-modal").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) closeExaminationPrintView();
 });
@@ -4652,6 +5152,22 @@ examinationForm.addEventListener("focusout", (event) => {
 document.querySelector("#weighbridge-modal-close").addEventListener("click", closeWeighbridgeModal);
 document.querySelector("#weighbridge-modal-cancel").addEventListener("click", closeWeighbridgeModal);
 document.querySelector("#weigh-slip-print-close").addEventListener("click", closeWeighSlipPrintView);
+document.querySelector("#weigh-slip-sign-button").addEventListener("click", () => {
+  if (!weighSlipPrintRecord) return;
+  handleDocumentSignButton(
+    "weigh-slip",
+    weighSlipPrintRecord.recordId,
+    weighSlipPrintRecord,
+    weighSlipNumber(weighSlipPrintRecord),
+    document.querySelector("#weigh-slip-sign-button"),
+    document.querySelector("#weigh-slip-sign-note"),
+    (signature) => {
+      document.querySelectorAll("[data-weigh-slip-signature]").forEach((marker) => {
+        marker.innerHTML = documentSignatureMarkup(signature);
+      });
+    }
+  );
+});
 document.querySelector("#weigh-slip-print-button").addEventListener("click", () => {
   document.body.classList.add("printing-weigh-slip");
   window.print();
@@ -4791,6 +5307,13 @@ document.querySelectorAll("[data-close-account]").forEach((button) => {
 document.querySelector("#account-modal").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) closeAccountModal();
 });
+document.querySelectorAll("[data-close-sign-out]").forEach((button) => {
+  button.addEventListener("click", closeSignOutModal);
+});
+document.querySelector("#sign-out-modal").addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeSignOutModal();
+});
+document.querySelector("#confirm-sign-out").addEventListener("click", exitPreview);
 document.querySelector("#account-edit-button").addEventListener("click", openProfileEditModal);
 document.querySelectorAll("[data-close-profile-edit]").forEach((button) => {
   button.addEventListener("click", closeProfileEditModal);
@@ -4798,19 +5321,100 @@ document.querySelectorAll("[data-close-profile-edit]").forEach((button) => {
 document.querySelector("#profile-edit-modal").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) closeProfileEditModal();
 });
+document.querySelector("#profile-photo-input").addEventListener("change", async (event) => {
+  const [file] = event.currentTarget.files;
+  if (!file) return;
+  try {
+    profilePhotoDraft = await prepareProfilePhoto(file);
+    renderProfilePhotoPreview(profilePhotoDraft);
+  } catch (error) {
+    event.currentTarget.value = "";
+    showToast(`Could not use that profile photo: ${error.message}`);
+  }
+});
+document.querySelector("#profile-photo-clear").addEventListener("click", () => {
+  profilePhotoDraft = "";
+  document.querySelector("#profile-photo-input").value = "";
+  renderProfilePhotoPreview("");
+});
+document.querySelector("#profile-signature-input").addEventListener("change", async (event) => {
+  const input = event.currentTarget;
+  const [file] = input.files;
+  if (!file) return;
+  if (profileSignatureLoading) {
+    input.value = "";
+    showToast("Wait for the signature to finish loading before uploading another.");
+    return;
+  }
+  const generation = ++profileSignatureGeneration;
+  profileSignatureLoading = true;
+  try {
+    const image = await prepareProfileSignature(file);
+    if (generation !== profileSignatureGeneration) return;
+    profileSignatureContext.clearRect(0, 0, profileSignatureCanvas.width, profileSignatureCanvas.height);
+    profileSignatureContext.drawImage(image, 0, 0);
+    profileSignatureHasContent = true;
+    showToast("Signature uploaded. Check the preview before saving.");
+  } catch (error) {
+    if (generation === profileSignatureGeneration) showToast(`Could not use that signature: ${error.message}`);
+  } finally {
+    if (generation === profileSignatureGeneration) {
+      profileSignatureLoading = false;
+      input.value = "";
+    }
+  }
+});
+document.querySelector("#profile-signature-clear").addEventListener("click", clearProfileSignatureCanvas);
+profileSignatureCanvas.addEventListener("pointerdown", (event) => {
+  if (!event.isPrimary) return;
+  if (profileSignatureLoading) {
+    showToast("Wait for the signature to finish loading before drawing.");
+    return;
+  }
+  event.preventDefault();
+  profileSignatureCanvas.setPointerCapture(event.pointerId);
+  const bounds = profileSignatureCanvas.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) * profileSignatureCanvas.width / bounds.width;
+  const y = (event.clientY - bounds.top) * profileSignatureCanvas.height / bounds.height;
+  profileSignatureContext.beginPath();
+  profileSignatureContext.moveTo(x, y);
+  profileSignatureContext.lineCap = "round";
+  profileSignatureContext.lineJoin = "round";
+  profileSignatureContext.lineWidth = 5;
+  profileSignatureContext.strokeStyle = "#17243b";
+  profileSignatureDrawing = true;
+});
+profileSignatureCanvas.addEventListener("pointermove", (event) => {
+  if (!profileSignatureDrawing) return;
+  const bounds = profileSignatureCanvas.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) * profileSignatureCanvas.width / bounds.width;
+  const y = (event.clientY - bounds.top) * profileSignatureCanvas.height / bounds.height;
+  profileSignatureContext.lineTo(x, y);
+  profileSignatureContext.stroke();
+  profileSignatureHasContent = true;
+});
+["pointerup", "pointercancel", "lostpointercapture"].forEach((eventName) => {
+  profileSignatureCanvas.addEventListener(eventName, () => { profileSignatureDrawing = false; });
+});
 document.querySelector("#profile-edit-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!currentUser) return;
+  if (profileSignatureLoading) {
+    showToast("Wait for the signature to finish loading before saving your profile.");
+    return;
+  }
   const formData = new FormData(event.currentTarget);
   const name = String(formData.get("name")).trim();
   const email = String(formData.get("email")).trim().toLowerCase();
-  if (!isSheetsConnected() && users.some((user) => user !== currentUser && user.email.toLowerCase() === email)) {
+  if (!isSheetsConnected() && email && users.some((user) => user !== currentUser && user.email.toLowerCase() === email)) {
     showToast("Another preview account already uses this email.");
     return;
   }
   if (isSheetsConnected()) {
     try {
-      const result = await sendDatabaseRequest("updateProfile", { name, email });
+      const result = await sendDatabaseRequest("updateProfile", {
+        name, email, photo: profilePhotoDraft, signature: profileSignatureDataUrl()
+      });
       if (Array.isArray(manualPermitStaff)) {
         manualPermitStaff = manualPermitStaff.map((staff) =>
           staff.name === currentUser.name && staff.position === currentUser.position
@@ -4818,6 +5422,8 @@ document.querySelector("#profile-edit-form").addEventListener("submit", async (e
             : staff);
       }
       currentUser = result.currentUser;
+      users = users.map((user) =>
+        user.userId && user.userId === currentUser.userId ? { ...user, ...currentUser } : user);
     } catch (error) {
       showToast(`Could not update your profile: ${error.message}`);
       return;
@@ -4825,12 +5431,16 @@ document.querySelector("#profile-edit-form").addEventListener("submit", async (e
   } else {
     currentUser.name = name;
     currentUser.email = email;
+    currentUser.photo = profilePhotoDraft;
+    currentUser.signature = profileSignatureDataUrl();
     savePreviewSession();
   }
   closeProfileEditModal();
   renderCurrentUser();
   if (currentView === "users") renderUsers();
-  showToast("User data updated for this browser session.");
+  showToast(isSheetsConnected()
+    ? "Profile updated in the connected staff account."
+    : "Profile updated for this browser session.");
 });
 document.querySelectorAll("[data-close-password]").forEach((button) => {
   button.addEventListener("click", closePasswordModal);
