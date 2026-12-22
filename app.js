@@ -108,6 +108,8 @@ const profileSignatureContext = profileSignatureCanvas.getContext("2d");
 let currentView = "overview";
 let currentRecords = [];
 let currentPage = 1;
+let examinationStatusFilter = "";
+let weighbridgeTareOutFilter = "";
 const monitoringPeriods = { examinations: "all", weighbridge: "all" };
 const monitoringMonths = { examinations: "", weighbridge: "" };
 const pageSize = 50;
@@ -1324,6 +1326,10 @@ function getFilteredMonitoringRecords() {
   const range = currentMonitoringRange();
   return currentRecords.filter((record) =>
     monitoringDateInRange(record.column0, range) &&
+    (currentView !== "examinations" || !examinationStatusFilter ||
+      String(record.column32 ?? "").trim().toUpperCase() === examinationStatusFilter) &&
+    (currentView !== "weighbridge" || !weighbridgeTareOutFilter ||
+      Boolean(String(record.column13 ?? "").trim()) === (weighbridgeTareOutFilter === "with")) &&
     (config.columns.some(([key]) => String(record[key] ?? "").toLowerCase().includes(query)) ||
       (currentView === "weighbridge" && weighSlipNumber(record).toLowerCase().includes(query)))
   );
@@ -1653,24 +1659,16 @@ function renderExaminationSummary() {
 
   const range = currentMonitoringRange();
   const periodRecords = fabSheetRecords.filter((record) => monitoringDateInRange(record.column0, range));
-  const counts = periodRecords.reduce((totals, record) => {
-    const status = record.column32.trim().toUpperCase();
-    if (status === "COMPLETED") totals.completed += 1;
-    if (status === "PARTIAL SHIPMENTS") totals.partial += 1;
-    if (status === "CANCELLED SHIPMENT") totals.cancelled += 1;
-    if (status === "SWDF/INITIAL INSPECTION") totals.swdf += 1;
-    if (status === "PETRON SHIPMENTS") totals.petron += 1;
-    if (status === "FOR PBI PROCESSING") totals.pbi += 1;
-    return totals;
-  }, { completed: 0, partial: 0, cancelled: 0, swdf: 0, petron: 0, pbi: 0 });
-
-  document.querySelector("#summary-total").textContent = periodRecords.length.toLocaleString();
-  document.querySelector("#summary-completed").textContent = counts.completed.toLocaleString();
-  document.querySelector("#summary-partial").textContent = counts.partial.toLocaleString();
-  document.querySelector("#summary-cancelled").textContent = counts.cancelled.toLocaleString();
-  document.querySelector("#summary-swdf").textContent = counts.swdf.toLocaleString();
-  document.querySelector("#summary-petron").textContent = counts.petron.toLocaleString();
-  document.querySelector("#summary-pbi").textContent = counts.pbi.toLocaleString();
+  const counts = new Map();
+  periodRecords.forEach((record) => {
+    const status = String(record.column32 ?? "").trim().toUpperCase();
+    counts.set(status, (counts.get(status) || 0) + 1);
+  });
+  summary.querySelectorAll("[data-examination-status]").forEach((button) => {
+    const status = button.dataset.examinationStatus;
+    button.querySelector("strong").textContent = (status ? counts.get(status) || 0 : periodRecords.length).toLocaleString();
+    button.setAttribute("aria-pressed", String(status === examinationStatusFilter));
+  });
 }
 
 function renderWeighbridgeSummary() {
@@ -1682,7 +1680,7 @@ function renderWeighbridgeSummary() {
   const range = currentMonitoringRange();
   const periodRecords = weighbridgeSheetRecords.filter((record) => monitoringDateInRange(record.column0, range));
   const counts = periodRecords.reduce((totals, record) => {
-    if (record.column13.trim()) totals.withTareOut += 1;
+    if (String(record.column13 ?? "").trim()) totals.withTareOut += 1;
     else totals.withoutTareOut += 1;
     return totals;
   }, {
@@ -1693,6 +1691,9 @@ function renderWeighbridgeSummary() {
   document.querySelector("#weighbridge-summary-total").textContent = periodRecords.length.toLocaleString();
   document.querySelector("#weighbridge-summary-tare-out").textContent = counts.withTareOut.toLocaleString();
   document.querySelector("#weighbridge-summary-no-tare-out").textContent = counts.withoutTareOut.toLocaleString();
+  summary.querySelectorAll("[data-weighbridge-tare-out]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.weighbridgeTareOut === (weighbridgeTareOutFilter || "all")));
+  });
   const classifiedCompanies = getWeighbridgeCompanies().filter((company) => weighbridgeCompanyAccreditations[company]).length;
   document.querySelector("#weighbridge-summary-classification-note").textContent =
     `${classifiedCompanies} of ${getWeighbridgeCompanies().length} companies classified overall.`;
@@ -2441,6 +2442,8 @@ function exportManualPermits() {
     ["ttcbwPboNumber", "TTCBW return PBO number"],
     ["ttncbwPboNumber", "TTNCBW return PBO number"],
     ["documentReferenceNumber", "Document reference number"],
+    ["transferType", "Transfer type"],
+    ["transferAttachmentTypes", "Transfer attachment types"],
     ["quantity", "Quantity"],
     ["unitOfMeasure", "Unit of measure"],
     ["attachmentTypes", "Attachment types"],
@@ -3018,6 +3021,7 @@ document.querySelector("#manual-permit-staff-form").addEventListener("change", (
   }
   if (event.target.name === "permitType" || event.target.name === "purpose") updateManualPermitPurposeFields(event.currentTarget);
   if (event.target.name === "permitType" || event.target.name === "bringPurposes") updateManualPermitBringFields(event.currentTarget);
+  if (event.target.name === "permitType") updateManualPermitTransferFields(event.currentTarget);
   if (["permitType", "status", "recommendedDate", "approvedDate"].includes(event.target.name)) updateManualPermitValidity();
 });
 function openLocalManualPermitPhoto(event) {
@@ -3323,6 +3327,7 @@ function openLocalManualPermitPhoto(event) {
       remarks: String(formData.get(`requirement_${requirement.id}_remarks`) || "").trim()
     })).map((requirement) => {
       const previous = existingRecord?.requirements?.find((item) => item.id === requirement.id);
+      requirement.checked = previous?.checked === true;
       if (previous?.attachmentIds) requirement.attachmentIds = previous.attachmentIds;
       if (previous?.attachmentPhotos) requirement.attachmentPhotos = previous.attachmentPhotos;
       const definition = window.EAD_SCRAP_TRADER.requirements.find((item) => item.id === requirement.id);
@@ -3550,6 +3555,23 @@ document.querySelector("#next-page").addEventListener("click", () => {
   currentPage += 1;
   renderRecords();
 });
+document.querySelector("#examination-summary").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-examination-status]");
+  if (!button) return;
+  examinationStatusFilter = button.dataset.examinationStatus;
+  searchInput.value = "";
+  currentPage = 1;
+  renderRecords();
+});
+document.querySelector("#weighbridge-summary").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-weighbridge-tare-out]");
+  if (!button) return;
+  const filter = button.dataset.weighbridgeTareOut;
+  weighbridgeTareOutFilter = filter === "all" || filter === weighbridgeTareOutFilter ? "" : filter;
+  searchInput.value = "";
+  currentPage = 1;
+  renderRecords();
+});
 searchInput.addEventListener("input", () => {
   currentPage = 1;
   renderRecords();
@@ -3667,22 +3689,52 @@ function updatePermitSaveButton() {
 
 function buildWeighbridgeForm() {
   const fields = document.querySelector("#weighbridge-fields");
-  fields.innerHTML = weighbridgeSheetHeaders.map((label, index) => {
+  const renderField = (index) => {
+    const label = weighbridgeSheetHeaders[index];
     if ([3, 10, 11].includes(index)) return "";
     const columnName = `Column ${String.fromCharCode(65 + index)}`;
-    const fieldLabel = label.trim() || `${columnName} (header is blank in the source sheet)`;
+    const fieldLabel = ({
+      4: "Time weigh in",
+      5: "Time weigh out",
+      6: "Company",
+      7: "Hauler",
+      8: "Driver",
+      9: "Plate no.",
+      12: "Tare-in",
+      13: "Tare-out",
+      14: "Net weight"
+    })[index] || label.trim() || `${columnName} (header is blank in the source sheet)`;
     const control = index === 18 || index === 19
       ? `<select name="column${index}"></select>`
       : index === 17
       ? `<textarea name="column${index}" rows="2"></textarea>`
-      : `<input name="column${index}" type="text" autocomplete="off"${index === 12 || index === 13 ? ' inputmode="decimal"' : ""}${index === 2 ? ' readonly placeholder="Assigned when saved"' : ""}${index === 14 ? ' readonly title="Calculated from tare-out minus tare-in"' : ""}>`;
+      : `<input name="column${index}" type="text" autocomplete="off"${index === 12 || index === 13 ? ' inputmode="decimal"' : ""}${index === 2 ? ' readonly placeholder="Assigned when saved"' : ""}${index === 14 ? ' readonly title="Calculated from tare-out minus tare-in"' : ""}${index === 16 ? ' readonly placeholder="Recorded when saved" title="Automatically recorded when the entry is saved"' : ""}>`;
     const accreditation = index === 7 ? `<fieldset class="weighbridge-accreditation"><legend>Weigh slip accreditation</legend>
     <label><input type="checkbox" name="accreditation" value="Accredited"> Accredited</label>
     <label><input type="checkbox" name="accreditation" value="Non-accredited"> Non-accredited</label>
     <small>Applies only to this slip. Leave both unchecked if unclassified.</small>
   </fieldset>` : "";
-    return `<label class="field"><span>${escapeHtml(fieldLabel)}${index === 14 ? " (automatic)" : ""}</span>${control}</label>${accreditation}`;
-  }).join("");
+    const fieldClass = index === 17 ? "field weighbridge-record-wide" : "field";
+    return `<label class="${fieldClass}"><span>${escapeHtml(fieldLabel)}${[14, 16].includes(index) ? " (automatic)" : ""}</span>${control}</label>${accreditation}`;
+  };
+  const renderFields = (...indices) => indices.map(renderField).join("");
+  fields.innerHTML = `
+    <section class="weighbridge-form-section" aria-labelledby="weighbridge-client-heading">
+      <h3 id="weighbridge-client-heading">Client information</h3>
+      <div class="weighbridge-client-grid">${renderFields(6, 7, 8, 9)}</div>
+    </section>
+    <section class="weighbridge-form-section" aria-labelledby="weighbridge-measurement-heading">
+      <h3 id="weighbridge-measurement-heading">Weighbridge details</h3>
+      <div class="weighbridge-measurement-grid">
+        <div class="weighbridge-measurement-pair">${renderFields(4, 12)}</div>
+        <div class="weighbridge-measurement-pair">${renderFields(5, 13)}</div>
+        ${renderFields(14)}
+      </div>
+    </section>
+    <section class="weighbridge-form-section weighbridge-record-section" aria-labelledby="weighbridge-record-heading">
+      <h3 id="weighbridge-record-heading">Other record details</h3>
+      <div class="weighbridge-record-grid">${renderFields(0, 1, 2, 15, 16, 17, 18, 19)}</div>
+    </section>`;
 }
 
 function buildExaminationForm() {
@@ -3754,6 +3806,7 @@ function buildManualPermitStaffForm() {
   const fields = [...window.EAD_MANUAL_PERMIT.clientFields, ...window.EAD_MANUAL_PERMIT.staffFields];
   container.innerHTML = fields.map((field) => {
     if (field.type === "bring-classification" || field.type === "bring-purposes") return renderManualPermitBringChoices(field);
+    if (field.type === "transfer-attachments") return renderManualPermitTransferChoices(field);
     if (field.name === "documentReferenceNumber") {
       return `<section class="manual-permit-documents manual-permit-wide-field" aria-label="Documents"><strong>Documents</strong><label class="field"><span>${escapeHtml(field.label)} *</span><input name="${field.name}" type="text" required autocomplete="off"></label><div id="manual-permit-attachments" class="manual-permit-attachments"></div></section>`;
     }
@@ -3776,6 +3829,7 @@ function buildManualPermitStaffForm() {
   }).join("");
   updateManualPermitStaffScopes();
   updateManualPermitPurposeFields(document.querySelector("#manual-permit-staff-form"));
+  updateManualPermitTransferFields(document.querySelector("#manual-permit-staff-form"));
   updateManualPermitBringFields(document.querySelector("#manual-permit-staff-form"));
 }
 
@@ -3788,6 +3842,7 @@ function updateManualPermitStaffScopes() {
   const scopes = config.scopesByPermitType[permitType] || config.scopes;
   scopeField.innerHTML = `<option value="">Select ${escapeHtml(config.clientFields.find((field) => field.name === "scope").label.toLowerCase())}</option>${scopes.map((scope) => `<option value="${escapeHtml(scope)}">${escapeHtml(scope)}</option>`).join("")}`;
   if (scopes.includes(currentScope)) scopeField.value = currentScope;
+  updateManualPermitTransferFields(form);
 }
 
 const manualPermitModal = document.querySelector("#manual-permit-modal");
@@ -4057,7 +4112,7 @@ function openManualPermitModal(record = null, processRequest = false) {
   });
   updateManualPermitStaffChoices();
   [...window.EAD_MANUAL_PERMIT.clientFields, ...window.EAD_MANUAL_PERMIT.staffFields].forEach(({ name }) => {
-    if (name === "bringClassification" || name === "bringPurposes") return;
+    if (name === "bringClassification" || name === "bringPurposes" || name === "transferAttachmentTypes") return;
     const field = manualPermitStaffForm.elements.namedItem(name);
     if (field) field.value = nextRecord[name] || "";
   });
@@ -4068,6 +4123,7 @@ function openManualPermitModal(record = null, processRequest = false) {
   updateManualPermitStaffScopes();
   updateManualPermitPurposeFields(manualPermitStaffForm);
   setManualPermitBringChoices(manualPermitStaffForm, nextRecord);
+  setManualPermitTransferChoices(manualPermitStaffForm, nextRecord);
   updateManualPermitValidity();
   document.querySelector("#manual-permit-modal-title").textContent = processRequest
     ? "Review client application"
@@ -4099,10 +4155,24 @@ async function handleManualPermitSave(event) {
   const record = {};
   const existingRecord = manualPermitRecords.find((item) => item.recordId === recordId);
   [...window.EAD_MANUAL_PERMIT.clientFields, ...window.EAD_MANUAL_PERMIT.staffFields].forEach(({ name }) => {
-    record[name] = name === "bringClassification" || name === "bringPurposes"
+    record[name] = ["bringClassification", "bringPurposes", "transferAttachmentTypes"].includes(name)
       ? formData.getAll(name).map((value) => String(value).trim()).join("; ")
       : String(formData.get(name) || "").trim();
   });
+  if (record.permitType === "Transfer Notification") {
+    if (!window.EAD_MANUAL_PERMIT.transferTypes.includes(record.transferType)) {
+      showToast("Choose Single or Multiple for the transfer type.");
+      manualPermitStaffForm.elements.namedItem("transferType").focus();
+      return;
+    }
+    if (record.transferAttachmentTypes.split("; ").filter(Boolean).some((type) => !window.EAD_MANUAL_PERMIT.attachmentTypes.includes(type))) {
+      showToast("Choose valid attachment types for the Transfer Notification.");
+      return;
+    }
+  } else {
+    record.transferType = "";
+    record.transferAttachmentTypes = "";
+  }
   const itemCount = record.commodityDescription.split(";").length;
   const itemFields = ["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues"];
   if (itemFields.some((name) => {
@@ -4165,6 +4235,7 @@ async function handleManualPermitSave(event) {
   let recommendationConfirmed = true;
   let bringConfirmed = true;
   let valuesConfirmed = true;
+  let transferConfirmed = true;
   let notificationWarning = "";
   saveButton.disabled = true;
   try {
@@ -4189,6 +4260,8 @@ async function handleManualPermitSave(event) {
       bringConfirmed = !["PBI", "PBO"].includes(record.permitType) ||
         window.EAD_MANUAL_PERMIT.bringDetailFields.every((name) => result[name] === record[name]);
       valuesConfirmed = ["itemDollarValues", "itemPesoValues"].every((name) => result[name] === record[name]);
+      transferConfirmed = result.transferType === record.transferType &&
+        result.transferAttachmentTypes === record.transferAttachmentTypes;
       datesConfirmed = result.validityVersion === 1 && ["recommendedDate", "approvedDate", "validUntil"]
         .every((field) => result[field] === record[field]);
       ["recommendedDate", "approvedDate", "validUntil"].forEach((field) => {
@@ -4242,6 +4315,8 @@ async function handleManualPermitSave(event) {
       ? "The record was saved, but its PBI/PBO details were not confirmed. Update the backend and check the record."
       : !valuesConfirmed
       ? "The record was saved, but its item values were not confirmed. Update the backend and check the record."
+      : !transferConfirmed
+      ? "The record was saved, but its transfer type or attachment checklist was not confirmed. Update the backend and check the record."
       : recordId
       ? "Manual permit record updated."
       : "Manual permit staff record saved.");
@@ -4907,6 +4982,7 @@ async function handleWeighbridgeFormSubmit(event) {
   const formData = new FormData(weighbridgeForm);
   const updatedRecord = { recordId: editingWeighbridgeRecordId ?? createWeighbridgeRecordId() };
   const previous = isEditing ? weighbridgeSheetRecords.find(({ recordId }) => recordId === editingWeighbridgeRecordId) : null;
+  const encodedAt = window.EAD_EXAMINATION_FORM.filedDateTime();
   weighbridgeSheetHeaders.forEach((_, index) => {
     if ([2, 3, 10, 11].includes(index)) {
       updatedRecord[`column${index}`] = previous?.[`column${index}`] ?? "";
@@ -4914,6 +4990,8 @@ async function handleWeighbridgeFormSubmit(event) {
     }
     const value = index === 18 || index === 19
       ? weighbridgeForm.elements.namedItem(`column${index}`).value
+      : index === 16 && !isEditing
+      ? `${encodedAt.date} ${encodedAt.time}`
       : formData.get(`column${index}`);
     updatedRecord[`column${index}`] = String(value ?? "").trim();
   });
@@ -4988,7 +5066,7 @@ function updateWeighbridgeNetWeight() {
 }
 
 function updateWeighbridgeTimestamp(input) {
-  const targets = input.name === "column12" ? [[4, "time"]] : [[1, "date"], [5, "time"]];
+  const targets = input.name === "column12" ? [[0, "date"], [4, "time"]] : [[1, "date"], [5, "time"]];
   if (!input.value.trim()) {
     targets.forEach(([index]) => {
       const field = weighbridgeForm.elements.namedItem(`column${index}`);

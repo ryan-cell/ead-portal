@@ -156,6 +156,9 @@
     container.querySelectorAll("[data-bring-group]").forEach((group) => group.classList.add("manual-permit-source-choices"));
     const purpose = manualForm.elements.namedItem("purpose");
     purpose.closest("label").classList.add("manual-permit-source-choices");
+    const transferType = manualForm.elements.namedItem("transferType");
+    transferType.closest("label").classList.add("manual-permit-source-choices");
+    manualForm.querySelector("#manual-permit-transfer-attachment-options").classList.add("manual-permit-source-choices");
     const itemControls = document.createElement("div");
     itemControls.className = "manual-permit-paper-controls";
     itemControls.innerHTML = '<label>Commodity to remove <select aria-label="Commodity to remove"></select></label><button class="button button-outline" type="button" data-remove-paper-item>Remove commodity</button><label data-exgp-borrowed hidden><input type="checkbox"> Borrowed (not shown on the official form)</label><span></span>';
@@ -181,17 +184,25 @@
       ENGP: "ENTRY GATEPASS", EXGP: "EXIT GATEPASS",
       "Transfer Notification": "TRANSFER NOTIFICATION"
     };
+    const requestedPermitType = new URLSearchParams(window.location.search).get("permitType");
+    const isPermitFormPage = window.EAD_MANUAL_PERMIT.permitTypes.includes(requestedPermitType);
+    const permitBackLink = document.querySelector("#manual-permit-preview-back");
+    previewModal.classList.toggle("manual-permit-form-page", isPermitFormPage);
     const itemFields = ["quantity", "commodityDescription", "unitOfMeasure", "itemDollarValues", "itemPesoValues"];
     const itemHints = ["Quantity *", "Description *", "Unit *", "USD value *", "PHP value *"];
     const commodityRows = () => [...container.querySelectorAll(".manual-permit-commodity-row:not(.manual-permit-attachment-row)")];
     let itemInputs = [];
     let paperChoices = [];
     let purposeValidityInput = null;
+    let transferTypeValidityInput = null;
     const syncPaperChoices = () => {
       paperChoices.forEach(({ input, isChecked }) => { input.checked = isChecked(); });
       borrowedInput.checked = purpose.value === "Borrowed";
       if (!purpose.disabled) purpose.required = false;
       if (purposeValidityInput) purposeValidityInput.setCustomValidity(purpose.value ? "" : "Select a purpose.");
+      if (transferTypeValidityInput) {
+        transferTypeValidityInput.setCustomValidity(transferType.value ? "" : "Select a transfer type.");
+      }
     };
     manualForm.addEventListener("input", (event) => {
       const name = event.target.name;
@@ -249,7 +260,11 @@
           if (input && input.type !== "date") input.placeholder = label.querySelector("span").textContent.trim();
           Object.assign(label.style, { left: `${position[0]}px`, top: `${position[1]}px`, width: `${position[2]}px`, height: "23px" });
         } else {
-          container.append(label);
+          if (name === "documentReferenceNumber" && transfer) {
+            manualForm.querySelector(".manual-permit-attachment-field").append(label);
+          } else {
+            container.append(label);
+          }
           label.classList.remove("official-paper-field");
           label.removeAttribute("style");
         }
@@ -322,6 +337,7 @@
       paper.querySelectorAll(".manual-paper-choice").forEach((label) => label.remove());
       paperChoices = [];
       purposeValidityInput = null;
+      transferTypeValidityInput = null;
       borrowedLabel.hidden = type !== "EXGP";
       const addChoice = (text, left, top, isChecked, onChange) => {
         const label = document.createElement("label");
@@ -385,10 +401,38 @@
           if (index === 0) purposeValidityInput = input;
         });
       }
+      if (transfer) {
+        const attachmentPositions = [
+          ["Original Receipt", 840],
+          ["Delivery Receipt", 855],
+          ["Sales Invoice", 870],
+          ["Purchase Order", 885],
+          ["Company Gate Pass", 900],
+          ["Contract Agreement", 915],
+          ["Letter of Authority (if applicable)", 930],
+          ["Previous Approved Transfer Notification", 945]
+        ];
+        attachmentPositions.forEach(([value, top]) => {
+          const source = [...manualForm.querySelectorAll('input[name="transferAttachmentTypes"]')]
+            .find((input) => input.value === value);
+          if (!source) throw new Error(`Missing transfer attachment choice: ${value}`);
+          addChoice(value, 364, top, () => source.checked, (checked) => {
+            source.checked = checked;
+            source.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+        });
+        [["Single", 843], ["Multiple", 858]].forEach(([value, top], index) => {
+          const input = addChoice(value, 666, top, () => transferType.value === value, (checked) => {
+            transferType.value = checked ? value : "";
+            transferType.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          if (index === 0) transferTypeValidityInput = input;
+        });
+      }
       syncPaperChoices();
     }
     manualForm.addEventListener("change", (event) => {
-      if (["bringClassification", "bringPurposes", "purpose"].includes(event.target.name)) syncPaperChoices();
+      if (["bringClassification", "bringPurposes", "purpose", "transferAttachmentTypes", "transferType"].includes(event.target.name)) syncPaperChoices();
     });
     function openManualPermitPreview() {
       updateManualPaper();
@@ -398,19 +442,25 @@
       previewTitle.textContent = titles[type];
       document.querySelector("#manual-permit-pdf-status").textContent = "";
       if (!previewModal.open) {
-        previewModal.showModal();
-        document.querySelector("#manual-permit-preview-close").focus();
+        if (isPermitFormPage) {
+          previewModal.show();
+        } else {
+          previewModal.showModal();
+          document.querySelector("#manual-permit-preview-close").focus();
+        }
       }
     }
     document.querySelector("#manual-permit-choices").addEventListener("click", (event) => {
       const button = event.target.closest("[data-permit-type]");
       if (!button) return;
-      const select = manualForm.elements.namedItem("permitType");
-      select.value = button.dataset.permitType;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-      openManualPermitPreview();
+      const url = new URL("manual-permit.html", window.location.href);
+      url.searchParams.set("permitType", button.dataset.permitType);
+      window.location.assign(url.href);
     });
-    document.querySelector("#manual-permit-preview-close").addEventListener("click", () => previewModal.close());
+    document.querySelector("#manual-permit-preview-close").addEventListener("click", () => {
+      if (isPermitFormPage) window.location.assign("manual-permit.html");
+      else previewModal.close();
+    });
     document.querySelector("#manual-permit-correction-open").addEventListener("click", openManualPermitPreview);
     manualForm.addEventListener("manual-permit-correction-ready", openManualPermitPreview);
     manualForm.elements.namedItem("permitType").addEventListener("change", () => {
@@ -419,5 +469,19 @@
     manualForm.addEventListener("reset", () => setTimeout(updateManualPaper, 0));
     updateManualPaper();
     if (!document.querySelector("#manual-permit-correction-open").hidden) openManualPermitPreview();
+    else if (isPermitFormPage) {
+      manualForm.elements.namedItem("permitType").value = requestedPermitType;
+      manualForm.elements.namedItem("permitType").dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector("#manual-permit-choices").hidden = true;
+      document.querySelector("#form-title").textContent = titles[requestedPermitType];
+      document.querySelector(".form-heading .intro").textContent = "Complete the selected permit form and submit it to EAD for staff review.";
+      document.title = `${titles[requestedPermitType]} | EAD`;
+      permitBackLink.href = "manual-permit.html";
+      permitBackLink.textContent = "Back to permit selection";
+      document.querySelector("#manual-permit-preview-close").setAttribute("aria-label", "Back to permit selection");
+      openManualPermitPreview();
+    } else if (requestedPermitType) {
+      document.querySelector("#manual-permit-notice").textContent = "The selected permit type is invalid. Choose a permit below.";
+    }
   }
 })();

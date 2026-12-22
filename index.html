@@ -661,18 +661,18 @@
               </div>
             </div>
             <section id="examination-summary" class="examination-summary is-hidden" aria-label="Examination entry totals">
-              <article class="examination-summary-card"><span>Number of entries</span><strong id="summary-total">0</strong></article>
-              <article class="examination-summary-card" data-status-color="completed"><span>Completed</span><strong id="summary-completed">0</strong></article>
-              <article class="examination-summary-card" data-status-color="pending"><span>Partial</span><strong id="summary-partial">0</strong></article>
-              <article class="examination-summary-card" data-status-color="attention"><span>Cancelled shipment</span><strong id="summary-cancelled">0</strong></article>
-              <article class="examination-summary-card" data-status-color="inspection"><span>SWDF</span><strong id="summary-swdf">0</strong></article>
-              <article class="examination-summary-card" data-status-color="shipment"><span>Petron shipment</span><strong id="summary-petron">0</strong></article>
-              <article class="examination-summary-card" data-status-color="progress"><span>For PBI processing</span><strong id="summary-pbi">0</strong></article>
+              <button type="button" class="examination-summary-card examination-summary-filter" data-examination-status="" aria-controls="records-table" aria-pressed="true"><span>Number of entries</span><strong id="summary-total">0</strong></button>
+              <button type="button" class="examination-summary-card examination-summary-filter" data-examination-status="COMPLETED" data-status-color="completed" aria-controls="records-table" aria-pressed="false"><span>Completed</span><strong id="summary-completed">0</strong></button>
+              <button type="button" class="examination-summary-card examination-summary-filter" data-examination-status="PARTIAL SHIPMENTS" data-status-color="pending" aria-controls="records-table" aria-pressed="false"><span>Partial</span><strong id="summary-partial">0</strong></button>
+              <button type="button" class="examination-summary-card examination-summary-filter" data-examination-status="CANCELLED SHIPMENT" data-status-color="attention" aria-controls="records-table" aria-pressed="false"><span>Cancelled shipment</span><strong id="summary-cancelled">0</strong></button>
+              <button type="button" class="examination-summary-card examination-summary-filter" data-examination-status="SWDF/INITIAL INSPECTION" data-status-color="inspection" aria-controls="records-table" aria-pressed="false"><span>SWDF</span><strong id="summary-swdf">0</strong></button>
+              <button type="button" class="examination-summary-card examination-summary-filter" data-examination-status="PETRON SHIPMENTS" data-status-color="shipment" aria-controls="records-table" aria-pressed="false"><span>Petron shipment</span><strong id="summary-petron">0</strong></button>
+              <button type="button" class="examination-summary-card examination-summary-filter" data-examination-status="FOR PBI PROCESSING" data-status-color="progress" aria-controls="records-table" aria-pressed="false"><span>For PBI processing</span><strong id="summary-pbi">0</strong></button>
             </section>
             <section id="weighbridge-summary" class="examination-summary is-hidden" aria-label="Weighbridge trip totals">
-              <article class="examination-summary-card"><span>Number of recorded weighbridge trips</span><strong id="weighbridge-summary-total">0</strong></article>
-              <article class="examination-summary-card"><span>With tare-out</span><strong id="weighbridge-summary-tare-out">0</strong></article>
-              <article class="examination-summary-card"><span>No tare-out</span><strong id="weighbridge-summary-no-tare-out">0</strong></article>
+              <button class="examination-summary-card examination-summary-filter" type="button" data-weighbridge-tare-out="all" aria-controls="records-table" aria-pressed="true"><span>Number of recorded weighbridge trips</span><strong id="weighbridge-summary-total">0</strong></button>
+              <button class="examination-summary-card examination-summary-filter" type="button" data-weighbridge-tare-out="with" aria-controls="records-table" aria-pressed="false"><span>With tare-out</span><strong id="weighbridge-summary-tare-out">0</strong></button>
+              <button class="examination-summary-card examination-summary-filter" type="button" data-weighbridge-tare-out="without" aria-controls="records-table" aria-pressed="false"><span>No tare-out</span><strong id="weighbridge-summary-no-tare-out">0</strong></button>
               <p class="weighbridge-summary-note" id="weighbridge-summary-classification-note"></p>
             </section>
             <section id="pending-notice" class="pending-notice is-hidden">

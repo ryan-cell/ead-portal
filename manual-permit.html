@@ -73,7 +73,7 @@
           <div class="modal-heading print-request-controls">
             <div><p class="eyebrow" id="manual-permit-preview-reference"></p><h2 id="manual-permit-preview-title">Permit form</h2></div>
             <div class="print-request-buttons">
-              <a class="button button-outline" href="index.html#public-request-title">Back to EAD Forms</a>
+              <a class="button button-outline" id="manual-permit-preview-back" href="index.html#public-request-title">Back to EAD Forms</a>
               <button class="button button-primary" id="manual-permit-preview-print" type="button">Download filled PDF</button>
               <button id="manual-permit-preview-close" class="icon-button" type="button" aria-label="Close permit form">×</button>
             </div>
@@ -83,7 +83,6 @@
           <div class="request-fields" id="manual-permit-client-fields"></div>
           <section class="manual-permit-documents" aria-labelledby="manual-permit-documents-heading">
             <h2 id="manual-permit-documents-heading">Documents</h2>
-            <label class="request-field"><span>Document reference number<span class="required-marker" aria-hidden="true">*</span></span><input name="documentReferenceNumber" type="text" required autocomplete="off"></label>
             <div id="manual-permit-correction-attachments" hidden>
               <p id="manual-permit-existing-attachments"></p>
               <label><input id="manual-permit-replace-attachments" type="checkbox"> Replace all existing attachments</label>
@@ -95,6 +94,7 @@
               </div>
               <p id="manual-permit-photos-help">Add 1–5 JPEG or PNG photos, up to 2 MB combined. Choose a document type for each photo.</p>
               <div id="manual-permit-attachment-list" class="manual-permit-commodity-list"></div>
+              <label class="request-field manual-permit-document-reference"><span>Document reference number<span class="required-marker" aria-hidden="true">*</span></span><input name="documentReferenceNumber" type="text" required autocomplete="off"></label>
             </div>
           </section>
           <button class="submit-request" type="submit">Submit permit application</button>

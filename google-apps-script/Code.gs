@@ -44,7 +44,7 @@ const MANUAL_PERMIT_RECORD_FIELDS = [
   "purpose", "purposeOther", "recommendedDate", "approvedDate", "validUntil", "recommendedBy",
   "officialNameAndSignature", "partyAddress", "containerTruckCount", "bringClassification",
   "bringPurposes", "bringPurposeOther", "ttcbwPboNumber", "ttncbwPboNumber",
-  "itemDollarValues", "itemPesoValues"
+  "itemDollarValues", "itemPesoValues", "transferType", "transferAttachmentTypes"
 ];
 const MANUAL_PERMIT_HEADERS = [
   "Record ID", "Status", "Submitted At", "Client Name", "Client Email",
@@ -56,7 +56,8 @@ const MANUAL_PERMIT_HEADERS = [
   "Purpose", "Other Purpose", "Date Recommended", "Date Approved", "Date Valid Until", "Recommended By",
   "Authorized Official Name and Signature", "Supplier / Consignee Address", "Number of Containers / Trucks",
   "Bring Permit Classification", "Bring Permit Purposes", "Other Bring Permit Purpose",
-  "TTCBW Return PBO Number", "TTNCBW Return PBO Number", "Item Dollar Values", "Item Peso Values"
+  "TTCBW Return PBO Number", "TTNCBW Return PBO Number", "Item Dollar Values", "Item Peso Values",
+  "Transfer Type", "Transfer Attachment Types"
 ];
 const MANUAL_PERMIT_TYPES = ["PBI", "PBO", "ENGP", "EXGP", "Transfer Notification"];
 const MANUAL_PERMIT_PURPOSES = {
@@ -74,9 +75,10 @@ const MANUAL_PERMIT_BRING_PURPOSES = {
 };
 const MANUAL_PERMIT_ATTACHMENT_TYPES = [
   "Original Receipt", "Delivery Receipt", "Sales Invoice", "Contract Agreement",
-  "Certificate of Ownership", "Purchase Order", "Company Gate Pass",
-  "Letter of Authority (if applicable)", "Previous Approved Transfer Notification"
+  "Purchase Order", "Company Gate Pass", "Letter of Authority (if applicable)",
+  "Previous Approved Transfer Notification"
 ];
+const MANUAL_PERMIT_TRANSFER_TYPES = ["Single", "Multiple"];
 const MANUAL_PERMIT_SCOPES = ["Enterprise", "Business"];
 const MANUAL_PERMIT_SCOPES_BY_TYPE = {
   PBI: ["Enterprise"],
@@ -640,6 +642,7 @@ function normalizeScrapTraderApplication_(source, isPublic) {
     if (isPublic && status !== "Submitted") status = "Pending";
     return {
       id: definition.id,
+      checked: item.checked === true,
       status,
       dateSubmitted: status === "Submitted" ? validScrapTraderDate_(item.dateSubmitted, "Document received date", false) : "",
       validUntil: status === "Submitted" ? validScrapTraderDate_(item.validUntil, "Document validity date", false) : "",
@@ -1548,6 +1551,23 @@ function validateManualPermitItemValues_(record) {
   }
 }
 
+function validateManualPermitTransferFields_(record) {
+  if (record.permitType !== "Transfer Notification") {
+    record.transferType = "";
+    record.transferAttachmentTypes = "";
+    return;
+  }
+  if (!MANUAL_PERMIT_TRANSFER_TYPES.includes(record.transferType)) {
+    throw new Error("Choose Single or Multiple for the transfer type.");
+  }
+  const attachmentTypes = String(record.transferAttachmentTypes || "").split(";").map((value) => value.trim()).filter(Boolean);
+  if (attachmentTypes.some((type) => !MANUAL_PERMIT_ATTACHMENT_TYPES.includes(type)) ||
+      new Set(attachmentTypes).size !== attachmentTypes.length) {
+    throw new Error("Choose valid attachment types for the Transfer Notification.");
+  }
+  record.transferAttachmentTypes = attachmentTypes.join("; ");
+}
+
 function normalizeManualPermitRecord_(source) {
   const record = {};
   MANUAL_PERMIT_RECORD_FIELDS.forEach((field) => {
@@ -1562,6 +1582,7 @@ function normalizeManualPermitRecord_(source) {
   validateManualPermitPurpose_(record);
   validateManualPermitBringDetails_(record);
   validateManualPermitItemValues_(record);
+  validateManualPermitTransferFields_(record);
   const usesRecommendation = ["PBI", "PBO", "Transfer Notification"].includes(record.permitType);
   if (!usesRecommendation) {
     record.recommendedDate = "";
@@ -1629,6 +1650,7 @@ function submitManualPermitRequest_(request) {
   validateManualPermitPurpose_(record);
   validateManualPermitBringDetails_(record);
   validateManualPermitItemValues_(record);
+  validateManualPermitTransferFields_(record);
 
   const cache = CacheService.getScriptCache();
   const emailKey = Utilities.base64Encode(Utilities.computeDigest(
@@ -1693,7 +1715,7 @@ const MANUAL_PERMIT_CORRECTION_FIELDS = [
   "applicationDate", "enterprise", "commodityDescription", "supplierOrConsignee",
   "documentReferenceNumber", "quantity", "unitOfMeasure", "pesoValue", "dollarValue", "itemDollarValues", "itemPesoValues",
   "partyAddress", "containerTruckCount", "bringClassification", "bringPurposes", "bringPurposeOther",
-  "ttcbwPboNumber", "ttncbwPboNumber"
+  "ttcbwPboNumber", "ttncbwPboNumber", "transferType", "transferAttachmentTypes"
 ];
 const MANUAL_PERMIT_EDIT_PREFIX = "MANUAL_PERMIT_EDIT_LINK_";
 
@@ -1854,7 +1876,8 @@ function submitManualPermitCorrection_(request) {
       bringClassification: record.bringClassification, bringPurposes: record.bringPurposes,
       bringPurposeOther: record.bringPurposeOther, ttcbwPboNumber: record.ttcbwPboNumber,
       ttncbwPboNumber: record.ttncbwPboNumber,
-      itemDollarValues: record.itemDollarValues, itemPesoValues: record.itemPesoValues
+      itemDollarValues: record.itemDollarValues, itemPesoValues: record.itemPesoValues,
+      transferType: record.transferType, transferAttachmentTypes: record.transferAttachmentTypes
     };
   } finally {
     lock.releaseLock();

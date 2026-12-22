@@ -59,7 +59,7 @@ function renderScrapTraderRequirements() {
   scrapTraderRequirements.innerHTML = groups.map((group) =>
     `<h3 class="scrap-requirement-group-title">${escapeScrapTraderHtml(group)} requirements</h3>${scrapTraderConfig.requirements.filter((requirement) => requirement.category === group).map((requirement) => `
       <div class="scrap-requirement-row" data-requirement-id="${requirement.id}">
-        <label><input type="checkbox" name="document_${requirement.id}"${requirement.id === "applicationForm" ? " checked disabled" : ""}><span>${escapeScrapTraderHtml(requirement.label)}</span></label>
+        <label><input type="checkbox" name="document_${requirement.id}"${requirement.id === "applicationForm" ? " checked" : ""}><span>${escapeScrapTraderHtml(requirement.label)}</span></label>
         ${requirement.annual ? `<label class="scrap-expiry-field"><span>Valid until</span><input type="date" name="expiry_${requirement.id}" aria-label="Business permit expiry date"></label>` : ""}
       </div>`).join("")}`).join("");
   scrapTraderUploads.innerHTML = scrapTraderConfig.requirements.filter((item) => item.category === "General").map((requirement) =>
@@ -75,8 +75,7 @@ function updateScrapTraderRequirementVisibility() {
     row.hidden = !applicable || !requirement.annual;
     const checkbox = scrapTraderForm.elements.namedItem(`document_${requirement.id}`);
     const paperLabel = scrapTraderForm.querySelector(`[data-page-two-requirement="${requirement.id}"]`);
-    if (paperLabel) paperLabel.hidden = !applicable;
-    checkbox.disabled = !applicable || requirement.category === "General";
+    checkbox.disabled = !applicable;
     if (!applicable) checkbox.checked = false;
     const upload = scrapTraderUploads.querySelector(`[data-upload-requirement="${requirement.id}"]`);
     if (upload) {
@@ -84,7 +83,6 @@ function updateScrapTraderRequirementVisibility() {
       const input = upload.querySelector("input");
       input.disabled = !applicable;
       input.required = applicable;
-      checkbox.checked = applicable && input.files.length > 0;
     }
   });
 }
@@ -123,6 +121,7 @@ function createScrapTraderApplication(formData) {
       : formData.has(`document_${requirement.id}`));
     return {
       id: requirement.id,
+      checked: formData.has(`document_${requirement.id}`),
       status: !applicable ? "Not Applicable" : submitted ? "Submitted" : "Pending",
       dateSubmitted: submitted ? new Date().toISOString().slice(0, 10) : "",
       validUntil: submitted ? String(formData.get(`expiry_${requirement.id}`) || "") : "",

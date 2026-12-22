@@ -3,6 +3,7 @@ window.EAD_MANUAL_PERMIT = Object.freeze({
   sequenceStorageKey: "ead-manual-permit-sequences-v1",
   permitTypes: ["PBI", "PBO", "ENGP", "EXGP", "Transfer Notification"],
   scopes: ["Enterprise", "Business"],
+  transferTypes: ["Single", "Multiple"],
   scopesByPermitType: {
     PBI: ["Enterprise"],
     PBO: ["Enterprise"],
@@ -37,7 +38,6 @@ window.EAD_MANUAL_PERMIT = Object.freeze({
     "Delivery Receipt",
     "Sales Invoice",
     "Contract Agreement",
-    "Certificate of Ownership",
     "Purchase Order",
     "Company Gate Pass",
     "Letter of Authority (if applicable)",
@@ -50,6 +50,8 @@ window.EAD_MANUAL_PERMIT = Object.freeze({
     { name: "clientPhone", label: "Contact number", type: "tel" },
     { name: "permitType", label: "Permit / transaction type", type: "select", options: "permitTypes", required: true },
     { name: "purpose", label: "Purpose", type: "select", options: "transferPurposes", conditional: "transfer" },
+    { name: "transferType", label: "Transfer type", type: "select", options: "transferTypes", conditional: "transfer" },
+    { name: "transferAttachmentTypes", label: "Applicable attachment types", type: "transfer-attachments", conditional: "transfer" },
     { name: "purposeOther", label: "Other purpose (please specify)", type: "text", conditional: "otherPurpose" },
     { name: "scope", label: "Applicant type", type: "select", options: "scopes", required: true },
     { name: "applicationDate", label: "Application date", type: "date", required: true },
@@ -93,6 +95,37 @@ function renderManualPermitBringChoices(field) {
   return `<fieldset class="manual-permit-bring-group" data-bring-group><legend>Purpose / intended use</legend>${Object.entries(window.EAD_MANUAL_PERMIT.bringPurposes).map(([type, groups]) =>
     `<div data-bring-purpose-type="${type}">${groups.map((group) =>
       `<div class="manual-permit-choice-group"><strong>${group.label}</strong>${choices(group.options.map((value) => ({ value, label: value })), field.name)}</div>`).join("")}</div>`).join("")}</fieldset>`;
+}
+
+function renderManualPermitTransferChoices(field) {
+  return `<fieldset id="manual-permit-transfer-attachment-options" class="manual-permit-bring-group manual-permit-transfer-attachments" data-manual-permit-transfer-field><legend>${field.label}</legend>${window.EAD_MANUAL_PERMIT.attachmentTypes.map((type) =>
+    `<label class="manual-permit-choice"><input type="checkbox" name="${field.name}" value="${type}"><span>${type}</span></label>`).join("")}</fieldset>`;
+}
+
+function updateManualPermitTransferFields(form) {
+  const isTransfer = form.elements.namedItem("permitType").value === "Transfer Notification";
+  const transferType = form.elements.namedItem("transferType");
+  const attachmentTypes = form.querySelector("#manual-permit-transfer-attachment-options");
+  if (transferType) {
+    transferType.closest("label").hidden = !isTransfer;
+    transferType.disabled = !isTransfer;
+    transferType.required = isTransfer &&
+      !transferType.closest("label").classList.contains("manual-permit-source-choices");
+  }
+  if (attachmentTypes) {
+    attachmentTypes.hidden = !isTransfer;
+    attachmentTypes.querySelectorAll("input").forEach((input) => { input.disabled = !isTransfer; });
+  }
+}
+
+function setManualPermitTransferChoices(form, record) {
+  const transferType = form.elements.namedItem("transferType");
+  if (transferType) transferType.value = record.transferType || "";
+  const selected = String(record.transferAttachmentTypes || "").split(";").map((value) => value.trim());
+  form.querySelectorAll('input[name="transferAttachmentTypes"]').forEach((input) => {
+    input.checked = selected.includes(input.value);
+  });
+  updateManualPermitTransferFields(form);
 }
 
 function updateManualPermitBringFields(form) {

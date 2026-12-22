@@ -1,5 +1,6 @@
 .waste-materials { margin: 22px 0; }
-.waste-instructions { color: #536078; line-height: 1.5; }
+.waste-instructions { color: var(--light-gray-text, #536078); line-height: 1.5; }
+[data-theme="dark"] .waste-instructions { color: var(--muted); }
 .waste-paper-scroll { max-width: 100%; overflow-x: auto; border: 1px solid #dfe5ef; background: #e9edf3; }
 .waste-paper { position: relative; width: 924px; height: 1307px; margin: 0 auto; background: #fff url("data/waste-disposal-form.png") no-repeat center / 924px 1307px; color-scheme: light; }
 .paper-field, .paper-row input, .paper-row select { position: absolute; height: 23px; min-width: 0; padding: 2px 4px; border: 1px solid #8cb4ed; border-radius: 2px; background: rgba(235, 246, 255, .92); color: #17243b; font: 12px Arial, sans-serif; }

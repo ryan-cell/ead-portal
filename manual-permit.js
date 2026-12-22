@@ -66,6 +66,7 @@ function resetCommodityItems() {
 function renderManualPermitClientForm() {
   manualPermitFields.innerHTML = manualPermitConfig.clientFields.map((field) => {
     if (field.type === "bring-classification" || field.type === "bring-purposes") return renderManualPermitBringChoices(field);
+    if (field.type === "transfer-attachments") return renderManualPermitTransferChoices(field);
     if (field.name === "permitType") {
       const required = field.required ? " required" : "";
       return `<label class="request-field manual-permit-type-picker"><span>${escapeManualPermitHtml(field.label)}${field.required ? '<span class="required-marker" aria-hidden="true">*</span>' : ""}</span><select class="manual-permit-type-select" name="${field.name}"${required}><option value="">Select permit or transaction type</option>${manualPermitConfig[field.options].map((option) => `<option value="${escapeManualPermitHtml(option)}">${escapeManualPermitHtml(option)}</option>`).join("")}</select></label>`;
@@ -100,6 +101,7 @@ function updateManualPermitClientScopes() {
   const scopes = manualPermitConfig.scopesByPermitType[permitType] || manualPermitConfig.scopes;
   scopeField.innerHTML = `<option value="">Select applicant type</option>${scopes.map((scope) => `<option value="${escapeManualPermitHtml(scope)}">${escapeManualPermitHtml(scope)}</option>`).join("")}`;
   if (scopes.includes(currentScope)) scopeField.value = currentScope;
+  updateManualPermitTransferFields(manualPermitForm);
 }
 
 function updateManualPermitAttachmentTypes() {
@@ -172,8 +174,22 @@ function createManualPermitRequest(formData) {
     ["bringPurposeOther", "bringPurposeOther"],
     ["ttcbwPboNumber", "ttcbwPboNumber"],
     ["ttncbwPboNumber", "ttncbwPboNumber"],
-    ["documentReferenceNumber", "documentReferenceNumber"]
+    ["documentReferenceNumber", "documentReferenceNumber"],
+    ["transferType", "transferType"]
   ].map(([key, name]) => [key, String(formData.get(name) ?? (name === "permitType" ? manualPermitForm.elements.namedItem(name).value : "")).trim()]));
+  record.transferAttachmentTypes = formData.getAll("transferAttachmentTypes").map((value) => String(value).trim()).join("; ");
+  if (record.permitType === "Transfer Notification") {
+    if (!manualPermitConfig.transferTypes.includes(record.transferType)) {
+      throw new Error("Choose Single or Multiple for the transfer type.");
+    }
+    const selectedAttachmentTypes = record.transferAttachmentTypes ? record.transferAttachmentTypes.split("; ") : [];
+    if (selectedAttachmentTypes.some((type) => !manualPermitConfig.attachmentTypes.includes(type))) {
+      throw new Error("Choose valid attachment types for the Transfer Notification.");
+    }
+  } else {
+    record.transferType = "";
+    record.transferAttachmentTypes = "";
+  }
   record.commodityDescription = commodityDescriptions.join("; ");
   record.bringClassification = formData.getAll("bringClassification").map((value) => String(value).trim()).join("; ");
   record.bringPurposes = formData.getAll("bringPurposes").map((value) => String(value).trim()).join("; ");
@@ -274,12 +290,14 @@ manualPermitForm.addEventListener("submit", async (event) => {
       manualPermitCorrection = null;
       manualPermitForm.querySelectorAll("input, select, textarea, button").forEach((control) => { control.disabled = true; });
       const valuesConfirmed = ["itemDollarValues", "itemPesoValues"].every((name) => result[name] === record[name]);
+      const transferConfirmed = result.transferType === record.transferType &&
+        result.transferAttachmentTypes === record.transferAttachmentTypes;
       const bringConfirmed = valuesConfirmed && (!["PBI", "PBO"].includes(record.permitType) ||
         manualPermitConfig.bringDetailFields.every((name) => result[name] === record[name]));
-      manualPermitConfirmation.textContent = bringConfirmed
+      manualPermitConfirmation.textContent = bringConfirmed && transferConfirmed
         ? "Your corrected application was submitted to EAD for review."
         : "Your correction was submitted, but the server did not confirm all application details. Contact EAD; do not resubmit.";
-      manualPermitConfirmation.classList.toggle("is-success", bringConfirmed);
+      manualPermitConfirmation.classList.toggle("is-success", bringConfirmed && transferConfirmed);
       popupMessage = manualPermitConfirmation.textContent;
     } else {
       const photos = await readManualPermitPhotos();
@@ -293,10 +311,13 @@ manualPermitForm.addEventListener("submit", async (event) => {
           savedRecord.attachmentTypes === photos.map((photo) => photo.documentType).join("; "));
       const purposeConfirmed = !connected || !getManualPermitPurposes(record.permitType).length ||
         (savedRecord.purpose === record.purpose && savedRecord.purposeOther === record.purposeOther);
+      const transferConfirmed = !connected ||
+        (savedRecord.transferType === record.transferType &&
+          savedRecord.transferAttachmentTypes === record.transferAttachmentTypes);
       const bringConfirmed = !connected || !["PBI", "PBO"].includes(record.permitType) ||
         manualPermitConfig.bringDetailFields.every((name) => savedRecord[name] === record[name]);
       const valuesConfirmed = !connected || ["itemDollarValues", "itemPesoValues"].every((name) => savedRecord[name] === record[name]);
-      const submissionConfirmed = attachmentsConfirmed && purposeConfirmed && bringConfirmed && valuesConfirmed;
+      const submissionConfirmed = attachmentsConfirmed && purposeConfirmed && bringConfirmed && valuesConfirmed && transferConfirmed;
       manualPermitConfirmation.textContent = !submissionConfirmed
         ? `Your application was submitted (tracking number: ${savedRecord.recordId}), but the server did not confirm all attachment and application details were saved. Contact EAD with your tracking number; do not resubmit. An administrator must update the backend.`
         : connected
@@ -381,7 +402,7 @@ document.querySelector("#manual-permit-preview-print").addEventListener("click",
     uppercaseFormText(manualPermitForm);
     const formData = new FormData(manualPermitForm);
     const values = Object.fromEntries([...formData.entries()].map(([key, value]) => [key, typeof value === "string" ? value.trim() : ""]));
-    ["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues", "bringClassification", "bringPurposes"].forEach((name) => {
+    ["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues", "bringClassification", "bringPurposes", "transferAttachmentTypes"].forEach((name) => {
       values[name] = formData.getAll(name).map((value) => String(value).trim()).join("; ");
     });
     const type = manualPermitForm.elements.namedItem("permitType").value;
@@ -415,12 +436,13 @@ if (correctionParameter !== null) {
       updateManualPermitClientScopes();
       updateManualPermitPurposeFields(manualPermitForm);
       manualPermitConfig.clientFields.forEach(({ name }) => {
-        if (["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues", "bringClassification", "bringPurposes"].includes(name)) return;
+        if (["commodityDescription", "quantity", "unitOfMeasure", "itemDollarValues", "itemPesoValues", "bringClassification", "bringPurposes", "transferAttachmentTypes"].includes(name)) return;
         const field = manualPermitForm.elements.namedItem(name);
         if (field) field.value = record[name] || "";
       });
       updateManualPermitPurposeFields(manualPermitForm);
       setManualPermitBringChoices(manualPermitForm, record);
+      setManualPermitTransferChoices(manualPermitForm, record);
       const descriptions = String(record.commodityDescription || "").split(";");
       const quantities = String(record.quantity || "").split(";");
       const units = String(record.unitOfMeasure || "").split(";");
@@ -468,8 +490,10 @@ if (correctionParameter !== null) {
 
 function updateCorrectionAttachmentVisibility() {
   const replace = document.querySelector("#manual-permit-replace-attachments").checked;
-  document.querySelector(".manual-permit-attachment-field").hidden = !replace;
-  document.querySelector(".manual-permit-attachment-field").querySelectorAll("input, select, button").forEach((control) => {
+  manualPermitAttachments.hidden = !replace;
+  document.querySelector("#manual-permit-photos-help").hidden = !replace;
+  document.querySelector("#add-manual-permit-attachment").hidden = !replace;
+  document.querySelector(".manual-permit-attachment-field").querySelectorAll(".manual-permit-attachment-row input, .manual-permit-attachment-row select, .manual-permit-attachment-row button, #add-manual-permit-attachment").forEach((control) => {
     control.disabled = !replace;
   });
   if (replace) updateManualPermitAttachmentRows();

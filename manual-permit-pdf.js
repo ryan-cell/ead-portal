@@ -129,6 +129,26 @@ async function createManualPermitPdf(type, values, signature = null) {
         writeCell(pages[0], values.purposeOther, 140, purposes.Other + 3, 74, 8);
       }
     }
+    if (isTransfer) {
+      const attachmentPositions = [
+        ["Original Receipt", 294.4],
+        ["Delivery Receipt", 285.2],
+        ["Sales Invoice", 276.1],
+        ["Purchase Order", 266.8],
+        ["Company Gate Pass", 257.7],
+        ["Contract Agreement", 248.5],
+        ["Letter of Authority (if applicable)", 239.4],
+        ["Previous Approved Transfer Notification", 230.2]
+      ];
+      const selectedAttachments = String(values.transferAttachmentTypes || "").split(";").map((value) => value.trim());
+      attachmentPositions.forEach(([name, y]) => {
+        if (selectedAttachments.includes(name)) writeCell(pages[0], "X", 238, y, 7, 7);
+      });
+      const transferTypePositions = { Single: 292.4, Multiple: 283.2 };
+      if (Object.prototype.hasOwnProperty.call(transferTypePositions, values.transferType)) {
+        writeCell(pages[0], "X", 432, transferTypePositions[values.transferType], 7, 7);
+      }
+    }
   }
 
   const visibleItems = isBringPermit ? itemCount : Math.min(itemCount, 10);
